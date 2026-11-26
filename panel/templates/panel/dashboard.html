@@ -61,25 +61,28 @@
 </div>
 
 <div class="row g-4">
-  <div class="col-lg-7">
-    <div class="pnl-card">
+  <div class="col-lg-6">
+    <div class="pnl-card h-100 d-flex flex-column">
       <div class="card-pad pb-0">
         <h3 class="fs-6 mb-1">Últimas ventas</h3>
         <div class="cell-sub mb-2">Órdenes con pago confirmado</div>
       </div>
       {% if recent_orders %}
         <table class="table pnl-table">
-          <thead><tr><th>Cliente</th><th>Fecha</th><th class="text-end">Total</th></tr></thead>
+          <thead><tr><th>Cliente</th><th class="text-end">Total</th></tr></thead>
           <tbody>
             {% for o in recent_orders %}
               <tr>
-                <td class="cell-title">{{ o.customer_email }}</td>
-                <td class="cell-sub">{{ o.created_at|date:'d M Y, H:i' }}</td>
-                <td class="text-end fw-semibold">${{ o.total_amount|floatformat:0|intcomma }}</td>
+                <td>
+                  <div class="cell-title">{{ o.customer_email }}</div>
+                  <div class="cell-sub">{% with p=o.products.all|first %}{% if p %}{{ p.name }} · {% endif %}{% endwith %}{{ o.created_at|date:'d M Y, H:i' }}</div>
+                </td>
+                <td class="text-end fw-semibold text-nowrap">${{ o.total_amount|floatformat:0|intcomma }}</td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
+        <div class="card-pad pt-0 mt-auto"><a href="{% url 'panel:orders' %}" class="btn btn-sm btn-ghost">Ver todos los pedidos <i class="bi bi-arrow-right ms-1"></i></a></div>
       {% else %}
         <div class="empty-state">
           <span class="big">🧱</span>
@@ -89,8 +92,8 @@
     </div>
   </div>
 
-  <div class="col-lg-5">
-    <div class="pnl-card">
+  <div class="col-lg-6">
+    <div class="pnl-card h-100 d-flex flex-column">
       <div class="card-pad pb-0">
         <h3 class="fs-6 mb-1">Alumnos recientes</h3>
         <div class="cell-sub mb-2">Últimas membresías actualizadas</div>
@@ -110,6 +113,7 @@
             {% endfor %}
           </tbody>
         </table>
+        <div class="card-pad pt-0 mt-auto"><a href="{% url 'panel:memberships' %}" class="btn btn-sm btn-ghost">Ver todos los alumnos <i class="bi bi-arrow-right ms-1"></i></a></div>
       {% else %}
         <div class="empty-state">
           <span class="big">🎓</span>

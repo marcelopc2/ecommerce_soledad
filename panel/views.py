@@ -176,7 +176,7 @@ def dashboard(request):
         'paid_orders': paid_orders.count(),
         'revenue': paid_orders.aggregate(total=Sum('total_amount'))['total'] or 0,
     }
-    recent_orders = paid_orders.order_by('-created_at')[:6]
+    recent_orders = paid_orders.order_by('-created_at').prefetch_related('products')[:6]
     recent_memberships = Membership.objects.select_related('user').order_by('-updated_at')[:6]
 
     # Lo que hay que HACER hoy, con el botón que lleva directo a resolverlo.
