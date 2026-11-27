@@ -166,16 +166,6 @@ def logout_view(request):
 def dashboard(request):
     now = timezone.now()
     paid_orders = Order.objects.filter(status='PAID')
-    stats = {
-        'products': Product.objects.count(),
-        'active_products': Product.objects.filter(is_active=True).count(),
-        'courses': Course.objects.count(),
-        'lessons': Lesson.objects.count(),
-        'students': Membership.objects.count(),
-        'active_memberships': Membership.objects.filter(Membership.VIGENTE).count(),
-        'paid_orders': paid_orders.count(),
-        'revenue': paid_orders.aggregate(total=Sum('total_amount'))['total'] or 0,
-    }
     recent_orders = paid_orders.order_by('-created_at').prefetch_related('products')[:6]
     recent_memberships = Membership.objects.select_related('user').order_by('-updated_at')[:6]
 
@@ -201,9 +191,10 @@ def dashboard(request):
          'Sin cobro automático: un buen momento para escribirles.', reverse('panel:memberships') + '?estado=por_vencer', 'purple'),
     ] if p[0]]
 
+    from .metricas import resumen
     return render(request, 'panel/dashboard.html', {
+        'mes': resumen(),
         'pendientes': pendientes,
-        'stats': stats,
         'recent_orders': recent_orders,
         'recent_memberships': recent_memberships,
         'section': 'dashboard',

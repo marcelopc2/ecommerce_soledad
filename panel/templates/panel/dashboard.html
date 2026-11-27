@@ -29,35 +29,72 @@
   {% endif %}
 </div></div>
 
+{% comment %}
+  Cómo va el mes (ver panel/metricas.py). Arriba la plata, abajo el uso.
+{% endcomment %}
+<div class="form-section-title mb-2"><i class="bi bi-graph-up-arrow"></i> Cómo va {{ mes.mes }}</div>
 <div class="stat-grid">
-  <div class="stat-card">
-    <div class="stat-tile"><i class="bi bi-box-seam"></i></div>
-    <div>
-      <div class="stat-value">{{ stats.products }}</div>
-      <div class="stat-label">Productos ({{ stats.active_products }} activos)</div>
-    </div>
-  </div>
   <div class="stat-card">
     <div class="stat-tile"><i class="bi bi-cash-coin"></i></div>
     <div>
-      <div class="stat-value">${{ stats.revenue|floatformat:0|intcomma }}</div>
-      <div class="stat-label">Ventas pagadas ({{ stats.paid_orders }} órdenes)</div>
+      <div class="stat-value">${{ mes.ventas|intcomma }}</div>
+      <div class="stat-label">Ventas de {{ mes.mes }} · {{ mes.ventas_n }} compra{{ mes.ventas_n|pluralize }}</div>
+      {% if mes.ventas_variacion is not None %}
+        <div class="stat-extra {% if mes.ventas_variacion >= 0 %}sube{% else %}baja{% endif %}">
+          <i class="bi bi-arrow-{% if mes.ventas_variacion >= 0 %}up{% else %}down{% endif %}-right"></i>
+          {% if mes.ventas_variacion >= 0 %}+{% endif %}{{ mes.ventas_variacion }}% vs {{ mes.mes_anterior }} a esta fecha
+        </div>
+      {% endif %}
     </div>
   </div>
   <div class="stat-card">
-    <div class="stat-tile"><i class="bi bi-mortarboard"></i></div>
+    <div class="stat-tile"><i class="bi bi-arrow-repeat"></i></div>
     <div>
-      <div class="stat-value">{{ stats.courses }}</div>
-      <div class="stat-label">Cursos · {{ stats.lessons }} lecciones</div>
+      <div class="stat-value">${{ mes.ingreso_fijo|intcomma }}</div>
+      <div class="stat-label">Ingreso fijo al mes · {{ mes.suscripciones }} suscripci{{ mes.suscripciones|pluralize:"ón,ones" }}</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-tile"><i class="bi bi-receipt"></i></div>
+    <div>
+      <div class="stat-value">{% if mes.ticket %}${{ mes.ticket|intcomma }}{% else %}—{% endif %}</div>
+      <div class="stat-label">Ticket promedio de {{ mes.mes }}</div>
     </div>
   </div>
   <div class="stat-card">
     <div class="stat-tile"><i class="bi bi-people"></i></div>
     <div>
-      <div class="stat-value">{{ stats.active_memberships }}</div>
-      <div class="stat-label">Membresías activas de {{ stats.students }}</div>
+      <div class="stat-value">{{ mes.activos }}</div>
+      <div class="stat-label">Alumnos activos</div>
+      <div class="stat-extra"><span class="sube">+{{ mes.nuevos }} nuevo{{ mes.nuevos|pluralize }}</span> · <span class="baja">{{ mes.vencieron }} vencieron</span> este mes</div>
     </div>
   </div>
+</div>
+
+<div class="stat-grid stat-grid-uso">
+  <div class="stat-card">
+    <div class="stat-tile"><i class="bi bi-controller"></i></div>
+    <div>
+      <div class="stat-value">{{ mes.usando }} <small class="stat-de">de {{ mes.activos }}</small></div>
+      <div class="stat-label">Alumnos que avanzaron en el Aula esta semana</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-tile"><i class="bi bi-funnel"></i></div>
+    <div>
+      <div class="stat-value">{% if mes.conversion is not None %}{{ mes.conversion }}%{% else %}—{% endif %}</div>
+      <div class="stat-label">De las visitas compran · {{ mes.ventas_n }} de {{ mes.personas|intcomma }} visitas en {{ mes.mes }}</div>
+    </div>
+  </div>
+  {% if mes.kits %}
+  <div class="stat-card">
+    <div class="stat-tile"><i class="bi bi-qr-code"></i></div>
+    <div>
+      <div class="stat-value">{{ mes.kits.mes }}</div>
+      <div class="stat-label">Kits promoción activados en {{ mes.mes }} · {{ mes.kits.total }} en total, {{ mes.kits.sin_usar }} códigos sin usar</div>
+    </div>
+  </div>
+  {% endif %}
 </div>
 
 <div class="row g-4">

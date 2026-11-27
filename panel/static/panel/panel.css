@@ -1479,3 +1479,13 @@ body.login-body {
   .msj-extracto { display: none; }
   .msj-cuerpo { padding-left: 20px; }
 }
+
+/* Inicio: la línea de comparación bajo un número (sube en verde, baja en rojo). */
+.stat-extra { font-size: 12px; margin-top: 3px; color: var(--muted); }
+.stat-extra.sube, .stat-extra .sube { color: #15803d; font-weight: 600; }
+.stat-extra.baja, .stat-extra .baja { color: #c2410c; font-weight: 600; }
+.stat-de { font-size: 14px; font-weight: 600; color: var(--muted); }
+/* La segunda fila (uso del sitio) con sus propios colores, no repetir los de arriba. */
+.stat-grid-uso .stat-card:nth-child(1) .stat-tile { background: var(--teal); }
+.stat-grid-uso .stat-card:nth-child(2) .stat-tile { background: var(--purple-500); color: #fff; }
+.stat-grid-uso .stat-card:nth-child(3) .stat-tile { background: var(--yellow); color: var(--purple-950); }
