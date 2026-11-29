@@ -1,0 +1,20 @@
+{% extends 'emails/base.html' %}
+
+{% block asunto %}Tu kit quedó activado{% endblock %}
+{% block preheader %}Guarda este correo: desde aquí vuelves a tus manuales cuando quieras.{% endblock %}
+{% block titulo %}¡Tu kit quedó activado!{% endblock %}
+
+{% block contenido %}
+  {% include 'emails/_p.html' with texto="Ya tienes los manuales paso a paso de todos los modelos de tu kit Ingenio Blocks. Ábrelos cuando quieras desde el celular o el computador." %}
+
+  {% include 'emails/_boton.html' with url=link texto="Ir a mis manuales" %}
+
+  <p style="margin:16px 0 14px; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.7; color:#4a4458;">
+    <strong>Para volver otro día</strong> escanea el QR de tu folleto, o entra desde el
+    botón de arriba y escribe este correo: te llega un link para entrar, sin contraseña.
+  </p>
+
+  <p style="margin:0 0 14px; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.7; color:#8a8095;">
+    Tu código es <strong>{{ codigo }}</strong>. Quedó ligado a este correo, así que nadie más puede usarlo.
+  </p>
+{% endblock %}

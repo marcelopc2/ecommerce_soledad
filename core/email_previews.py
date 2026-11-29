@@ -52,6 +52,16 @@ EJEMPLOS = {
             'vigencia_texto': 'Ahora tu acceso está activo hasta el 20-01-2028.',
         },
     },
+    'kit_activado': {
+        'etiqueta': 'Kit con código: quedó activado',
+        'asunto': 'Tu kit Ingenio Blocks quedó activado',
+        'ctx': {'link': f'{settings.FRONTEND_URL}/kit/', 'codigo': 'K7P4-XM2Q'},
+    },
+    'kit_entrar': {
+        'etiqueta': 'Kit con código: link para entrar',
+        'asunto': 'Tu link para entrar a tus manuales de Ingenio Blocks',
+        'ctx': {'link': f'{settings.FRONTEND_URL}/kit/entrar/abc123-ejemplo/', 'minutos': 30},
+    },
     'recuperar_clave': {
         'etiqueta': 'Recuperar contraseña',
         'asunto': 'Restablece tu contraseña de Ingenio Blocks',

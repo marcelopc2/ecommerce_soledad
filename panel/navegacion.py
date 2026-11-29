@@ -43,6 +43,11 @@ MENU = [
         ('cfg-promos', 'Ventana promocional', 'panel:promos', False),
         ('cfg-videos', None, 'panel:cfg_videos', False),   # sin pestaña: se llega desde otra pantalla
     ]),
+    ('kits', 'Kits promoción', 'bi-qr-code', [
+        ('kits-codigos', 'Códigos', 'panel:kits', False),
+        ('kits-clientes', 'Clientes', 'panel:kit_clientes', False),
+        ('kits-manuales', 'Manuales', 'panel:kit_manuales', False),
+    ]),
     ('correos', 'Correos', 'bi-envelope-paper-fill', [
         ('correos', 'Correos masivos', 'panel:correos', False),
         ('mensajes', 'Mensajes recibidos', 'panel:mensajes', False),

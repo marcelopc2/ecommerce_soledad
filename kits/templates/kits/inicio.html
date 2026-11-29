@@ -1,0 +1,40 @@
+{% extends 'kits/base.html' %}
+{% block title %}Entra a tus manuales{% endblock %}
+{% block titulo %}Entra a tus manuales{% endblock %}
+{% block bajada %}<p>Los manuales paso a paso de tu kit Ingenio Blocks.</p>{% endblock %}
+{% block contenido %}
+<div class="tarjeta">
+  {% if enviado %}
+    <div class="listo" role="status">
+      <strong>✓ Listo, revisa tu correo</strong>
+      Si {{ correo_link }} tiene un kit activado, te llegó un link para entrar. Si no llega en un par
+      de minutos, mira en Spam o Promociones.
+    </div>
+    <a class="btn btn-link" href="{% url 'kits:inicio' %}">Volver</a>
+  {% else %}
+    {% comment %}
+      Un solo camino, sea la primera vez o no: el código lleva a la misma
+      página que abre el QR, y esa decide si activar o pedir el correo.
+    {% endcomment %}
+    <h2>Escribe el código de tu folleto</h2>
+    <p class="ayuda">Está bajo el código QR. Si es tu primera vez, activas tu kit; si ya lo activaste, entras con tu correo.</p>
+    {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <label for="codigo">Código del folleto</label>
+      <input type="text" id="codigo" name="codigo" value="{{ codigo }}" placeholder="Ej. K7P4-XM2Q" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required>
+      <button type="submit" class="btn btn-amarillo">Continuar</button>
+    </form>
+    <details class="otra-forma"{% if error_link %} open{% endif %}>
+      <summary>¿No tienes tu folleto? Te mandamos un link</summary>
+      {% if error_link %}<div class="error" role="alert">{{ error_link }}</div>{% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <label for="email-link">El correo con que activaste tu kit</label>
+        <input type="email" id="email-link" name="email" value="{{ correo_link }}" autocomplete="email" inputmode="email" required>
+        <button type="submit" class="btn btn-morado">Enviarme el link</button>
+      </form>
+    </details>
+  {% endif %}
+</div>
+{% endblock %}

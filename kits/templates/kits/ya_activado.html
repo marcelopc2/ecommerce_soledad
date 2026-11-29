@@ -1,0 +1,35 @@
+{% extends 'kits/base.html' %}
+{% block title %}Entra a tus manuales{% endblock %}
+{% block titulo %}Entra a tus manuales{% endblock %}
+{% block bajada %}<p>Este kit ya está activado con {{ c.email_oculto }}</p>{% endblock %}
+{% block contenido %}
+<div class="tarjeta">
+  {% if enviado %}
+    <div class="listo" role="status">
+      <strong>✓ Listo, revisa tu correo</strong>
+      Te mandamos un link a {{ c.email_oculto }}. Si no llega en un par de minutos, mira en Spam o Promociones.
+    </div>
+  {% else %}
+    <h2>¿Es tu kit?</h2>
+    <p class="ayuda">Escribe el correo con que lo activaste y entras al tiro.</p>
+    {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="entrar">
+      <label for="email">Tu correo</label>
+      <input type="email" id="email" name="email" value="{{ correo }}" autocomplete="email" inputmode="email" required>
+      <button type="submit" class="btn btn-amarillo">Entrar a mis manuales</button>
+    </form>
+    <form method="post" class="otra-forma">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="enlace">
+      <span>¿No te acuerdas del correo?</span>
+      <button type="submit" class="btn-texto">Mándame un link a {{ c.email_oculto }}</button>
+    </form>
+  {% endif %}
+</div>
+<div class="tarjeta">
+  <h2>¿Compraste un kit y no es el tuyo?</h2>
+  <p class="ayuda">Escríbenos a <a href="mailto:contacto@ingenioblocks.com">contacto@ingenioblocks.com</a> con el código de tu folleto ({{ c.formateado }}) y lo revisamos.</p>
+</div>
+{% endblock %}

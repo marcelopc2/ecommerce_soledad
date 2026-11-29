@@ -1,4 +1,5 @@
 from django.urls import path
+from kits import panel_views as kits
 from . import promos, views
 
 app_name = 'panel'
@@ -26,6 +27,23 @@ urlpatterns = [
     path('retiro-en-tienda/', views.punto_retiro, name='punto_retiro'),
     path('pedidos/<int:pk>/listo-para-retiro/', views.order_pickup_ready, name='order_pickup_ready'),
     path('pedidos/<int:pk>/retirado/', views.order_picked_up, name='order_picked_up'),
+
+    path('kits/', kits.lotes, name='kits'),
+    path('kits/lotes/nuevo/', kits.lote_nuevo, name='kit_lote_nuevo'),
+    path('kits/lotes/<int:pk>/', kits.lote, name='kit_lote'),
+    path('kits/lotes/<int:pk>/stickers/', kits.lote_stickers, name='kit_lote_stickers'),
+    path('kits/lotes/<int:pk>/planilla/', kits.lote_planilla, name='kit_lote_planilla'),
+    path('kits/lotes/<int:pk>/accion/', kits.lote_accion, name='kit_lote_accion'),
+    path('kits/codigos/<int:pk>/', kits.codigo_accion, name='kit_codigo_accion'),
+    path('kits/codigos/<int:pk>/qr.svg', kits.codigo_qr, name='kit_codigo_qr'),
+    path('kits/clientes/', kits.clientes, name='kit_clientes'),
+    path('kits/clientes/planilla/', kits.clientes_planilla, name='kit_clientes_planilla'),
+    path('kits/manuales/', kits.manuales, name='kit_manuales'),
+    path('kits/manuales/traer/', kits.manuales_traer, name='kit_manuales_traer'),
+    path('kits/manuales/nuevo/', kits.manual_form, name='kit_manual_nuevo'),
+    path('kits/manuales/<int:pk>/', kits.manual_form, name='kit_manual_edit'),
+    path('kits/manuales/<int:pk>/eliminar/', kits.manual_eliminar, name='kit_manual_eliminar'),
+    path('kits/manuales/<int:pk>/pdf/', kits.manual_pdf, name='kit_manual_pdf'),
 
     path('correos/', views.correos, name='correos'),
     path('correos/nuevo/', views.correo_form, name='correo_new'),

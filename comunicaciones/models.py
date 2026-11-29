@@ -64,6 +64,7 @@ class EnvioMasivo(models.Model):
     TODOS = 'TODOS'
     VIGENTES = 'VIGENTES'
     VENCIDOS = 'VENCIDOS'
+    KITS = 'KITS'
     AUDIENCIAS = [
         # Va primera y es la que viene marcada: lo que se escribe se prueba
         # antes de mandarlo a los clientes.
@@ -73,6 +74,9 @@ class EnvioMasivo(models.Model):
         # Los que ya no tienen acceso (vencida o en pausa): para invitarlos a
         # renovar, sin molestar a quien está al día.
         (VENCIDOS, 'Solo con membresía vencida'),
+        # Quienes activaron un kit con código (kits/) y marcaron la casilla de
+        # novedades. Son aparte: no están en "Todos los clientes".
+        (KITS, 'Compradores de kits promoción (aceptaron novedades)'),
     ]
 
     asunto = models.CharField(max_length=150)

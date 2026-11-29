@@ -1,0 +1,56 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}Manuales de kits promoción{% endblock %}
+{% block crumb %}Kits promoción{% endblock %}
+{% block heading %}Manuales de kits promoción{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:kit_manual_nuevo' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i> Nuevo manual</a>
+{% endblock %}
+
+{% block content %}
+<div class="pnl-card mb-4"><div class="card-pad d-flex gap-3 align-items-start flex-wrap justify-content-between">
+  <p class="pnl-campo-ayuda mb-0" style="flex:1 1 420px">
+    <i class="bi bi-info-circle"></i>
+    Lo que ve quien activa un kit promoción. Son independientes del Aula: cambiar un PDF acá no cambia
+    el del Aula, ni al revés.
+  </p>
+  {% if pendientes %}
+  <form method="post" action="{% url 'panel:kit_manuales_traer' %}"
+        hx-confirm="¿Copiar {{ pendientes }} manual{{ pendientes|pluralize:'es' }} desde los cursos del Aula? Se copia el PDF y la portada de cada uno.">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-ghost"><i class="bi bi-cloud-download me-1"></i> Traer {{ pendientes }} desde el Aula</button>
+  </form>
+  {% endif %}
+</div></div>
+
+<div class="pnl-card">
+  {% if manuales %}
+  <div class="table-responsive">
+    <table class="table pnl-table">
+      <thead><tr><th style="width:110px"></th><th>Manual</th><th>PDF</th><th>Estado</th><th class="text-end"></th></tr></thead>
+      <tbody>
+        {% for m in manuales %}
+        <tr>
+          <td>{% if m.portada %}<img src="{{ m.portada.url }}" alt="" style="width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:8px">{% endif %}</td>
+          <td>{% if m.numero %}<div class="cell-sub">Modelo {{ m.numero }}</div>{% endif %}<strong>{{ m.titulo }}</strong></td>
+          <td>{% if m.pdf %}<a href="{% url 'panel:kit_manual_pdf' m.pk %}" target="_blank" rel="noopener" hx-boost="false">Ver PDF</a>{% else %}<span class="badge-soft yellow">Falta el PDF</span>{% endif %}</td>
+          <td>{% if m.activo and m.pdf %}<span class="badge-soft green">Visible</span>{% else %}<span class="badge-soft gray">Escondido</span>{% endif %}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'panel:kit_manual_edit' m.pk %}" class="btn btn-sm btn-ghost">Editar</a>
+            <form method="post" action="{% url 'panel:kit_manual_eliminar' m.pk %}" class="d-inline"
+                  hx-confirm="¿Borrar «{{ m }}»? Deja de aparecerle a los clientes.">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Borrar" aria-label="Borrar"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-pad"><p class="cell-sub mb-0">Todavía no hay manuales.{% if pendientes %} Puedes traerlos desde el Aula con el botón de arriba.{% endif %}</p></div>
+  {% endif %}
+</div>
+{% endblock %}

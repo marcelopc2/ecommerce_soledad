@@ -1,0 +1,16 @@
+¡Tu kit quedó activado!
+
+Ya tienes los manuales paso a paso de todos los modelos de tu kit Ingenio
+Blocks. Ábrelos cuando quieras desde el celular o el computador.
+
+{{ link }}
+
+Para volver otro día escanea el QR de tu folleto, o entra a ese link y
+escribe este correo: te llega un link para entrar, sin contraseña.
+
+Tu código es {{ codigo }}. Quedó ligado a este correo, así que nadie más
+puede usarlo.
+
+--
+Ingenio Blocks · Las Condes, Santiago — Chile
+{{ contacto_email }} · +56 9 8502 6926

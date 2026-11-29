@@ -1,0 +1,63 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}Kits promoción{% endblock %}
+{% block crumb %}Kits promoción{% endblock %}
+{% block heading %}Kits promoción{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:kit_lote_nuevo' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i> Nuevo lote de códigos</a>
+{% endblock %}
+
+{% block content %}
+<div class="pnl-card mb-4"><div class="card-pad d-flex gap-2 align-items-center flex-wrap">
+  <i class="bi bi-box-arrow-up-right text-muted"></i>
+  <span>Página para probar los códigos:</span>
+  <a href="{{ url_kit }}/" target="_blank" rel="noopener" hx-boost="false"><strong>{{ url_kit }}</strong></a>
+</div></div>
+
+{% if not manuales_visibles %}
+<div class="alert alert-warning d-flex gap-2 align-items-start mb-4">
+  <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+  <div>Todavía no hay manuales visibles: quien active un kit vería la lista vacía.
+    <a href="{% url 'panel:kit_manuales' %}">Ir a Manuales</a>.</div>
+</div>
+{% endif %}
+
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-qr-code"></i></div>
+    <div><div class="stat-value">{{ cifras.total }}</div><div class="stat-label">Códigos creados</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-person-check"></i></div>
+    <div><div class="stat-value">{{ cifras.activados }}</div><div class="stat-label">Activados</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-box"></i></div>
+    <div><div class="stat-value">{{ cifras.sin_usar }}</div><div class="stat-label">Sin usar todavía</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-file-earmark-pdf"></i></div>
+    <div><div class="stat-value">{{ manuales_visibles }}</div><div class="stat-label">Manuales visibles</div></div></div>
+</div>
+
+<div class="pnl-card">
+  <div class="card-pad pb-0"><div class="form-section-title"><i class="bi bi-stack"></i> Lotes</div></div>
+  {% if lotes %}
+  <div class="table-responsive">
+    <table class="table pnl-table">
+      <thead><tr><th>Lote</th><th>Códigos</th><th>Activados</th><th>Creado</th><th></th></tr></thead>
+      <tbody>
+        {% for l in lotes %}
+        <tr>
+          <td><strong>{{ l.nombre }}</strong>{% if l.total and not l.encendidos %} <span class="badge-soft red">Desactivado</span>{% endif %}{% if l.creado_por %}<div class="cell-sub">por {{ l.creado_por.email }}</div>{% endif %}</td>
+          <td>{{ l.total }}</td>
+          <td class="text-nowrap">{{ l.activados }} <span class="cell-sub">de {{ l.total }}</span></td>
+          <td class="cell-sub text-nowrap">{{ l.creado_en|date:'d-m-Y' }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'panel:kit_lote_stickers' l.pk %}" class="btn btn-sm btn-ghost" target="_blank" rel="noopener" hx-boost="false"><i class="bi bi-printer me-1"></i>Stickers</a>
+            <a href="{% url 'panel:kit_lote' l.pk %}" class="btn btn-sm btn-ghost">Ver códigos y QR</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-pad pt-0"><p class="cell-sub mb-0">Todavía no hay lotes. Crea el primero con el botón de arriba.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

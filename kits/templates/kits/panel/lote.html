@@ -1,0 +1,183 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}{{ lote.nombre }}{% endblock %}
+{% block crumb %}Kits promoción · Lotes{% endblock %}
+{% block heading %}{{ lote.nombre }}{% endblock %}
+
+{% block actions %}
+<div class="d-flex gap-2 flex-wrap">
+  <a href="{% url 'panel:kits' %}" class="btn btn-ghost"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+  <a href="{% url 'panel:kit_lote_planilla' lote.pk %}" class="btn btn-ghost" hx-boost="false"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Planilla</a>
+  <a href="{% url 'panel:kit_lote_stickers' lote.pk %}" class="btn btn-brand" hx-boost="false" target="_blank" rel="noopener"><i class="bi bi-printer me-1"></i> Ver e imprimir stickers</a>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if cifras.con_lote %}
+<div class="alert alert-warning d-flex gap-3 align-items-center flex-wrap mb-4">
+  <i class="bi bi-pause-circle-fill fs-4"></i>
+  <div style="flex:1 1 300px"><strong>Este lote está desactivado.</strong>
+    {{ cifras.con_lote }} código{{ cifras.con_lote|pluralize }} no sirve{{ cifras.con_lote|pluralize:'n' }} para entrar hasta que lo reactives.</div>
+  <form method="post" action="{% url 'panel:kit_lote_accion' lote.pk %}"
+        hx-confirm="¿Reactivar el lote? Vuelven a funcionar los {{ cifras.con_lote }} códigos que se apagaron con el lote. Los que desactivaste uno por uno siguen apagados.">
+    {% csrf_token %}<input type="hidden" name="accion" value="reactivar">
+    <button type="submit" class="btn btn-brand"><i class="bi bi-play-circle me-1"></i> Reactivar el lote</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-qr-code"></i></div>
+    <div><div class="stat-value">{{ cifras.total }}</div><div class="stat-label">Códigos · {{ hojas }} hoja{{ hojas|pluralize }} de stickers</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-person-check"></i></div>
+    <div><div class="stat-value">{{ cifras.activados }}</div><div class="stat-label">Activados</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-box"></i></div>
+    <div><div class="stat-value">{{ cifras.sin_usar }}</div><div class="stat-label">Sin usar</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-slash-circle"></i></div>
+    <div><div class="stat-value">{{ cifras.desactivados }}</div><div class="stat-label">Desactivados</div></div></div>
+</div>
+
+<div class="pnl-card">
+  <div class="card-pad">
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+      <input type="search" name="q" value="{{ q }}" class="form-control" style="max-width:280px" placeholder="Buscar código o correo">
+      <select name="estado" class="form-select" style="max-width:190px" onchange="this.form.requestSubmit()">
+        <option value="" {% if not estado %}selected{% endif %}>Todos</option>
+        <option value="activados" {% if estado == 'activados' %}selected{% endif %}>Activados</option>
+        <option value="sin_usar" {% if estado == 'sin_usar' %}selected{% endif %}>Sin usar</option>
+        <option value="desactivados" {% if estado == 'desactivados' %}selected{% endif %}>Desactivados</option>
+      </select>
+      <button type="submit" class="btn btn-ghost">Buscar</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table pnl-table">
+      <thead><tr><th style="width:64px">QR</th><th>Código</th><th>Estado</th><th>Correo</th><th>Activado</th><th>Última visita</th><th>Abiertos</th><th class="text-end"></th></tr></thead>
+      <tbody>
+        {% for c in codigos %}
+        <tr>
+          <td>
+            <button type="button" class="kit-qr-mini" data-bs-toggle="modal" data-bs-target="#qrModal"
+                    data-qr="{% url 'panel:kit_codigo_qr' c.pk %}" data-codigo="{{ c.formateado }}"
+                    data-link="{{ url_kit }}/{{ c.codigo }}" title="Ver QR de {{ c.formateado }}" aria-label="Ver QR de {{ c.formateado }}">
+              <img src="{% url 'panel:kit_codigo_qr' c.pk %}" alt="" loading="lazy" width="40" height="40">
+            </button>
+          </td>
+          <td class="text-nowrap"><strong style="letter-spacing:.04em">{{ c.formateado }}</strong></td>
+          <td class="text-nowrap">
+            {% if c.estado == 'ACTIVADO' %}<span class="badge-soft green">Activado</span>
+            {% elif c.estado == 'SIN_USAR' %}<span class="badge-soft gray">Sin usar</span>
+            {% else %}<span class="badge-soft red">Desactivado</span>{% endif %}
+          </td>
+          <td>{{ c.email|default:'—' }}</td>
+          <td class="cell-sub text-nowrap">{{ c.activado_en|date:'d-m-Y H:i'|default:'—' }}</td>
+          <td class="cell-sub text-nowrap">{{ c.ultima_visita|date:'d-m-Y H:i'|default:'—' }}</td>
+          <td>{{ c.descargas }}</td>
+          <td class="text-end text-nowrap">
+            <div class="dropdown d-inline-block">
+              <button class="btn btn-sm btn-ghost dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">Opciones</button>
+              <div class="dropdown-menu dropdown-menu-end p-2" style="min-width:270px">
+                {% if c.desactivado %}
+                  <form method="post" action="{% url 'panel:kit_codigo_accion' c.pk %}">{% csrf_token %}
+                    <input type="hidden" name="accion" value="reactivar"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="estado" value="{{ estado }}">
+                    <button class="dropdown-item rounded" type="submit"><i class="bi bi-arrow-counterclockwise me-2"></i>Volver a activar</button>
+                  </form>
+                {% else %}
+                  <form method="post" action="{% url 'panel:kit_codigo_accion' c.pk %}" class="px-2 pb-2">{% csrf_token %}
+                    <input type="hidden" name="accion" value="correo"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="estado" value="{{ estado }}">
+                    <label class="form-label small mb-1">{% if c.email %}Cambiar el correo{% else %}Activarlo con este correo{% endif %}</label>
+                    <div class="d-flex gap-1">
+                      <input type="email" name="email" class="form-control form-control-sm" required placeholder="correo@ejemplo.cl">
+                      <button class="btn btn-sm btn-brand" type="submit">Guardar</button>
+                    </div>
+                    <div class="cell-sub mt-1" style="white-space:normal">Para cuando el cliente se equivocó al escribirlo. Su celular deberá entrar de nuevo con el correo.</div>
+                  </form>
+                  {% if c.email %}
+                  <form method="post" action="{% url 'panel:kit_codigo_accion' c.pk %}"
+                        hx-confirm="¿Dejar {{ c.formateado }} sin usar? Se quita el correo y el próximo que escanee el QR lo activa.">{% csrf_token %}
+                    <input type="hidden" name="accion" value="liberar"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="estado" value="{{ estado }}">
+                    <button class="dropdown-item rounded" type="submit"><i class="bi bi-eraser me-2"></i>Dejarlo sin usar</button>
+                  </form>
+                  {% endif %}
+                  <form method="post" action="{% url 'panel:kit_codigo_accion' c.pk %}"
+                        hx-confirm="¿Desactivar {{ c.formateado }}? Deja de servir para entrar, también para quien ya lo activó.">{% csrf_token %}
+                    <input type="hidden" name="accion" value="desactivar"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="estado" value="{{ estado }}">
+                    <button class="dropdown-item rounded text-danger" type="submit"><i class="bi bi-slash-circle me-2"></i>Desactivar</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="cell-sub">No hay códigos con ese filtro.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if cifras.desactivados < cifras.total %}
+<div class="pnl-card mt-4"><div class="card-pad d-flex gap-3 align-items-center flex-wrap justify-content-between">
+  <div style="flex:1 1 320px">
+    <strong>Desactivar todo el lote</strong>
+    <div class="cell-sub" style="white-space:normal">Apaga de una vez todos los códigos de este lote, también los de quienes ya activaron. Se puede reactivar después.</div>
+  </div>
+  <form method="post" action="{% url 'panel:kit_lote_accion' lote.pk %}"
+        hx-confirm="¿Desactivar todo «{{ lote.nombre }}»? {% if cifras.activados %}{{ cifras.activados }} persona{{ cifras.activados|pluralize }} que ya activ{{ cifras.activados|pluralize:'ó,aron' }} pierde{{ cifras.activados|pluralize:',n' }} el acceso a los manuales. {% endif %}Nadie podrá activar estos códigos hasta que reactives el lote.">
+    {% csrf_token %}<input type="hidden" name="accion" value="desactivar">
+    <button type="submit" class="btn btn-ghost text-danger"><i class="bi bi-slash-circle me-1"></i> Desactivar todo el lote</button>
+  </form>
+</div></div>
+{% endif %}
+
+<div class="modal fade" id="qrModal" tabindex="-1" aria-labelledby="qrModalTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
+    <div class="modal-content" style="border-radius:20px">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title" id="qrModalTitulo" style="letter-spacing:.06em"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body text-center pt-2">
+        <img id="qrModalImg" src="" alt="" style="width:240px;height:240px;display:block;margin:0 auto 14px">
+        <div class="input-group input-group-sm mb-3">
+          <input type="text" class="form-control" id="qrModalLink" readonly>
+          <button class="btn btn-ghost" type="button" id="qrModalCopiar"><i class="bi bi-clipboard me-1"></i>Copiar</button>
+        </div>
+        <div class="d-flex gap-2 justify-content-center">
+          <a class="btn btn-ghost btn-sm" id="qrModalProbar" href="#" target="_blank" rel="noopener" hx-boost="false"><i class="bi bi-box-arrow-up-right me-1"></i>Probar</a>
+          <a class="btn btn-brand btn-sm" id="qrModalBajar" href="#" hx-boost="false"><i class="bi bi-download me-1"></i>Descargar imagen</a>
+        </div>
+        <p class="cell-sub mt-3 mb-0">«Probar» abre la página como la ve el cliente. Si el código no está usado, ahí mismo se puede activar: úsalo solo con un código de prueba.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+  .kit-qr-mini { border: 1px solid var(--line, #e6e0ee); background: #fff; border-radius: 8px; padding: 3px; line-height: 0; cursor: zoom-in; }
+  .kit-qr-mini:hover { border-color: var(--purple-500, #8200db); }
+</style>
+<script>
+  (function () {
+    var m = document.getElementById('qrModal')
+    if (!m) return
+    m.addEventListener('show.bs.modal', function (ev) {
+      var b = ev.relatedTarget
+      document.getElementById('qrModalTitulo').textContent = b.dataset.codigo
+      document.getElementById('qrModalImg').src = b.dataset.qr
+      document.getElementById('qrModalLink').value = b.dataset.link
+      document.getElementById('qrModalProbar').href = b.dataset.link
+      document.getElementById('qrModalBajar').href = b.dataset.qr + '?descargar=1'
+    })
+    document.getElementById('qrModalCopiar').addEventListener('click', function () {
+      var i = document.getElementById('qrModalLink'), btn = this
+      i.select()
+      var hecho = navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.resolve(document.execCommand('copy'))
+      hecho.then(function () {
+        btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copiado'
+        setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar' }, 1500)
+      })
+    })
+  })()
+</script>
+{% endblock %}

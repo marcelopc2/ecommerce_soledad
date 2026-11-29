@@ -1,0 +1,32 @@
+{% extends 'kits/base.html' %}
+{% block title %}Activa tu kit{% endblock %}
+{% block titulo %}¡Tu kit llegó!<br>Activa tus manuales{% endblock %}
+{% block bajada %}<p>Los manuales paso a paso de todos los modelos, para ver cuando quieras.</p>{% endblock %}
+{% block contenido %}
+<div class="tarjeta">
+  <div class="codigo-caja">
+    <small>Tu código</small>
+    <strong>{{ c.formateado }}</strong>
+    <div class="ok">✓ Código válido, sin usar</div>
+  </div>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="campo">
+      <label for="email">Tu correo</label>
+      <input type="email" id="email" name="email" value="{{ correo }}" autocomplete="email" inputmode="email" required>
+    </div>
+    <div class="campo">
+      <label for="email2">Escríbelo otra vez</label>
+      <input type="email" id="email2" name="email2" autocomplete="off" inputmode="email" required>
+      <p class="ayuda">Con este correo vuelves a entrar cuando quieras, sin contraseña. Por eso lo pedimos dos veces.</p>
+    </div>
+    <label class="casilla">
+      <input type="checkbox" name="novedades" value="1" {% if novedades %}checked{% endif %}>
+      <span>Quiero recibir novedades y promociones de Ingenio Blocks. Puedes darte de baja cuando quieras.</span>
+    </label>
+    <button type="submit" class="btn btn-amarillo">Activar mis manuales</button>
+  </form>
+  <p class="ayuda centro" style="margin-top:14px">Al activarlo, este código queda solo para ti.</p>
+</div>
+{% endblock %}

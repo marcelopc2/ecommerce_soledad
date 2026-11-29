@@ -1,0 +1,13 @@
+{% extends 'kits/base.html' %}
+{% block title %}Entrando…{% endblock %}
+{% block titulo %}Entrando a tus manuales…{% endblock %}
+{% block contenido %}
+<div class="tarjeta centro">
+  <form method="post" id="entrar">
+    {% csrf_token %}
+    <p class="ayuda" style="margin-top:0">Si no avanza solo, aprieta el botón.</p>
+    <button type="submit" class="btn btn-amarillo">Entrar a mis manuales</button>
+  </form>
+</div>
+<script>document.getElementById('entrar').submit()</script>
+{% endblock %}

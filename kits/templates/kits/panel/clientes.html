@@ -1,0 +1,59 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}Clientes de kits promoción{% endblock %}
+{% block crumb %}Kits promoción{% endblock %}
+{% block heading %}Clientes de kits promoción{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:kit_clientes_planilla' %}?q={{ q|urlencode }}{% if solo_novedades %}&novedades=1{% endif %}" class="btn btn-ghost" hx-boost="false"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Planilla</a>
+{% endblock %}
+
+{% block content %}
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-people"></i></div>
+    <div><div class="stat-value">{{ total }}</div><div class="stat-label">Activaron su kit</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-envelope-heart"></i></div>
+    <div><div class="stat-value">{{ con_novedades }}</div><div class="stat-label">Aceptaron novedades y promociones</div></div></div>
+</div>
+
+<div class="pnl-card mb-4"><div class="card-pad">
+  <p class="pnl-campo-ayuda mb-0">
+    <i class="bi bi-info-circle"></i>
+    Quienes aceptaron novedades reciben los correos masivos que mandes a
+    <strong>«Compradores de kits promoción»</strong> (en <a href="{% url 'panel:correos' %}">Correos</a>).
+    No están en «Todos los clientes»: esos son los del Aula y la tienda.
+  </p>
+</div></div>
+
+<div class="pnl-card">
+  <div class="card-pad">
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+      <input type="search" name="q" value="{{ q }}" class="form-control" style="max-width:280px" placeholder="Buscar correo o código">
+      <div class="form-check ms-1">
+        <input class="form-check-input" type="checkbox" name="novedades" value="1" id="solo-novedades" {% if solo_novedades %}checked{% endif %} onchange="this.form.requestSubmit()">
+        <label class="form-check-label" for="solo-novedades">Solo los que aceptaron novedades</label>
+      </div>
+      <button type="submit" class="btn btn-ghost">Buscar</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table pnl-table">
+      <thead><tr><th>Correo</th><th>Código</th><th>Activado</th><th>Novedades</th><th>Última visita</th><th>Abiertos</th></tr></thead>
+      <tbody>
+        {% for c in clientes %}
+        <tr>
+          <td><strong>{{ c.email }}</strong>{% if c.desactivado %} <span class="badge-soft red">Desactivado</span>{% endif %}</td>
+          <td class="text-nowrap"><a href="{% url 'panel:kit_lote' c.lote_id %}?q={{ c.codigo }}">{{ c.formateado }}</a><div class="cell-sub">{{ c.lote.nombre }}</div></td>
+          <td class="cell-sub text-nowrap">{{ c.activado_en|date:'d-m-Y H:i' }}</td>
+          <td class="text-nowrap">{% if c.acepta_novedades %}<span class="badge-soft green">Sí</span>{% else %}<span class="badge-soft gray">No</span>{% endif %}</td>
+          <td class="cell-sub text-nowrap">{{ c.ultima_visita|date:'d-m-Y H:i'|default:'—' }}</td>
+          <td>{{ c.descargas }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="cell-sub">Todavía nadie ha activado un kit{% if q or solo_novedades %} con ese filtro{% endif %}.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'kits/base.html' %}
+{% load static %}
+{% block title %}Tus manuales{% endblock %}
+{% block cuerpo %}
+<header class="top">
+  <div class="top-in">
+    <div class="fila">
+      <img src="{% static 'kits/logo-blanco.png' %}" alt="Ingenio Blocks">
+      <form method="post" action="{% url 'kits:salir' %}" class="quien">
+        {% csrf_token %}
+        <span>{{ acceso.email_oculto }}</span>
+        <button type="submit">Salir</button>
+      </form>
+    </div>
+    <h1>Tus {{ manuales|length }} manuales</h1>
+    <p>Ábrelos cuando quieras, y guárdalos o imprímelos desde ahí.</p>
+    <input type="search" class="buscador" id="buscar" placeholder="Buscar modelo, ej. «grúa»" aria-label="Buscar modelo" autocomplete="off">
+  </div>
+</header>
+{% if nuevo %}
+<div class="bienvenida"><div><strong>¡Listo, tu kit quedó activado!</strong> Para volver otro día, escanea el QR de nuevo o entra con tu correo. Te mandamos un correo con el link.</div></div>
+{% endif %}
+<section class="lista" id="lista">
+  {% for m in manuales %}
+  <article class="manual" data-buscar="{{ m.numero }} {{ m.titulo|lower }}">
+    <div class="portada">{% if m.portada %}<img src="{{ m.portada.url }}" alt="" loading="lazy">{% else %}<b>{{ m.titulo }}</b>{% endif %}</div>
+    <div class="info">
+      <div>{% if m.numero %}<small>Modelo {{ m.numero }}</small>{% endif %}<strong>{{ m.titulo }}</strong></div>
+      <a class="bajar" href="{% url 'kits:ver' m.pk %}" target="_blank" rel="noopener">Abrir manual</a>
+    </div>
+  </article>
+  {% empty %}
+  <p class="vacio">Pronto vas a ver tus manuales aquí.</p>
+  {% endfor %}
+  <p class="vacio oculto" id="sin-resultados">No encontramos ese modelo. Prueba con otra palabra.</p>
+</section>
+<script>
+  (function () {
+    var quitar = function (t) { return t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') }
+    var items = [].slice.call(document.querySelectorAll('.manual'))
+    items.forEach(function (el) { el.dataset.buscar = quitar(el.dataset.buscar) })
+    var vacio = document.getElementById('sin-resultados')
+    document.getElementById('buscar').addEventListener('input', function () {
+      var q = quitar(this.value.trim()), hay = 0
+      items.forEach(function (el) { var ok = !q || el.dataset.buscar.indexOf(q) !== -1; el.classList.toggle('oculto', !ok); if (ok) hay++ })
+      vacio.classList.toggle('oculto', hay > 0)
+    })
+  })()
+</script>
+{% endblock %}

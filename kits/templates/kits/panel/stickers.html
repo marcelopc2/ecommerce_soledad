@@ -1,0 +1,68 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Stickers · {{ lote.nombre }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&family=Plus+Jakarta+Sans:wght@800&display=swap" rel="stylesheet">
+<style>
+  /* Hoja carta con 20 etiquetas de 5 x 5 cm (4 x 5). Sirve para papel
+     adhesivo carta entero (se corta por las líneas) o para hojas de
+     etiquetas ya troqueladas de 5 x 5 cm con esos márgenes. */
+  @page { size: letter; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e4f0; font-family: 'Outfit', system-ui, sans-serif; color: #2f0053; }
+  .barra { position: sticky; top: 0; z-index: 2; background: #2f0053; color: #fff; padding: 12px 20px;
+           display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  .barra strong { font-size: 15px; }
+  .barra button { background: #ffcb00; color: #2f0053; border: 0; border-radius: 99px; padding: 10px 18px;
+                  font: 800 14px 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
+  .barra a { color: #e2d0f5; }
+  .barra .nota { color: #e2d0f5; flex: 1 1 320px; }
+  .hoja { width: 215.9mm; height: 279.4mm; margin: 20px auto; background: #fff; position: relative;
+          padding: 14.7mm 7.95mm; box-shadow: 0 10px 30px -10px rgba(47,0,83,.4); page-break-after: always; }
+  .grilla { display: grid; grid-template-columns: repeat(4, 50mm); grid-template-rows: repeat(5, 50mm); }
+  .etiqueta { width: 50mm; height: 50mm; outline: .2mm dashed #d9cdea; outline-offset: -.1mm;
+              display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2mm; }
+  .esc { font: 800 2.6mm 'Plus Jakarta Sans', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #8200db; }
+  .qr svg { width: 30mm; height: 30mm; display: block; }
+  .cod { font: 800 4.4mm 'Plus Jakarta Sans', sans-serif; letter-spacing: .06em; }
+  .web { font-size: 2.6mm; color: #4a4458; }
+  .pie { position: absolute; bottom: 5mm; left: 0; right: 0; text-align: center; font-size: 2.6mm; color: #a9a0b6; }
+  .vacio { max-width: 560px; margin: 60px auto; background: #fff; border-radius: 16px; padding: 24px; text-align: center; }
+  @media print {
+    body { background: #fff; }
+    .barra { display: none; }
+    .hoja { margin: 0; box-shadow: none; }
+    .etiqueta { outline-color: #e6e0ee; }
+    .pie { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="barra">
+  <strong>{{ lote.nombre }}</strong>
+  <span class="nota">{{ total }} sticker{{ total|pluralize }} en {{ hojas|length }} hoja{{ hojas|length|pluralize }} carta.
+    Al imprimir: tamaño <b>Carta</b>, márgenes <b>Ninguno</b>, escala <b>100%</b>.
+    {% if request.GET.todos == '1' %}Incluye los ya usados. <a href="?">Solo los sin usar</a>{% else %}Solo los que no se han usado. <a href="?todos=1">Incluir todos</a>{% endif %}</span>
+  <button type="button" onclick="window.print()">Imprimir</button>
+</div>
+
+{% for hoja in hojas %}
+<section class="hoja">
+  <div class="grilla">
+    {% for e in hoja %}
+    <div class="etiqueta">
+      <span class="esc">Escanéame</span>
+      <div class="qr">{{ e.qr|safe }}</div>
+      <span class="cod">{{ e.c.formateado }}</span>
+      <span class="web">{{ web }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="pie">{{ lote.nombre }} · hoja {{ forloop.counter }} de {{ hojas|length }}</div>
+</section>
+{% empty %}
+<div class="vacio">No quedan códigos sin usar en este lote. <a href="?todos=1">Ver todos</a>.</div>
+{% endfor %}
+</body>
+</html>

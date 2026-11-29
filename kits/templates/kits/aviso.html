@@ -1,0 +1,10 @@
+{% extends 'kits/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="tarjeta">
+  <p style="margin:0">{{ texto }}</p>
+  {% if contacto %}<p class="ayuda">Escríbenos a <a href="mailto:contacto@ingenioblocks.com">contacto@ingenioblocks.com</a>.</p>{% endif %}
+  {% if volver %}<a class="btn btn-amarillo" href="{% url 'kits:inicio' %}">Volver al inicio</a>{% endif %}
+</div>
+{% endblock %}

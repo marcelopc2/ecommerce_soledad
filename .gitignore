@@ -76,3 +76,8 @@ media/modelos/
 media/lesson_videos/
 media/portada/
 media/club/
+
+# Muestras/maquetas locales para mostrar a la clienta
+muestras/
+# Portadas de los manuales del kit: se suben desde el panel en cada servidor
+media/kits/

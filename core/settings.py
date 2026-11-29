@@ -56,6 +56,11 @@ BACKEND_PUBLIC_URL = os.environ.get('BACKEND_PUBLIC_URL', '').rstrip('/')
 # URL del frontend React (para redirigir tras el pago).
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
 
+# Dirección pública del sitio de los kits con código (la que va en los QR).
+# Vacía = se arma con la dirección por la que se entró (sirve en local).
+# En producción: KIT_URL=https://ingenioblocks.com/kit
+KIT_URL = os.environ.get('KIT_URL', '').rstrip('/')
+
 ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 _extra_hosts = os.environ.get('ALLOWED_HOSTS', '')
 ALLOWED_HOSTS += [h.strip() for h in _extra_hosts.split(',') if h.strip()]
@@ -96,6 +101,7 @@ INSTALLED_APPS = [
     'lms',
     'panel',
     'comunicaciones',
+    'kits',
 ]
 
 MIDDLEWARE = [

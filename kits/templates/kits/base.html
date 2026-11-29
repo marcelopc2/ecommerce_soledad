@@ -1,0 +1,30 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2f0053">
+<title>{% block title %}Tus manuales{% endblock %} · Ingenio Blocks</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+{# ?v=: sin esto el celular seguía usando el estilo viejo después de un cambio. Súbelo al tocar kit.css. #}
+<link rel="stylesheet" href="{% static 'kits/kit.css' %}?v=3">
+</head>
+<body>
+{% block cuerpo %}
+  <header class="cabeza">
+    <div class="bloques" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="cabeza-in">
+      <img class="logo" src="{% static 'kits/logo-blanco.png' %}" alt="Ingenio Blocks">
+      <h1>{% block titulo %}{% endblock %}</h1>
+      {% block bajada %}{% endblock %}
+    </div>
+  </header>
+  <main>{% block contenido %}{% endblock %}</main>
+{% endblock %}
+<footer>¿Dudas? Escríbenos a <a href="mailto:contacto@ingenioblocks.com">contacto@ingenioblocks.com</a></footer>
+</body>
+</html>

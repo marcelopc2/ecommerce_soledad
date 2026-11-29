@@ -1,0 +1,15 @@
+Entra a tus manuales
+
+Pediste entrar a los manuales de tu kit Ingenio Blocks. Abre este link y
+entras directo, sin contraseña:
+
+{{ link }}
+
+El link sirve por {{ minutos }} minutos y una sola vez. Si se venció, pide
+otro con tu correo.
+
+¿No lo pediste tú? Ignora este correo: nadie puede entrar sin este link.
+
+--
+Ingenio Blocks · Las Condes, Santiago — Chile
+{{ contacto_email }} · +56 9 8502 6926

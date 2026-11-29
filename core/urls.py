@@ -40,6 +40,8 @@ urlpatterns = [
     # llama el visitante anónimo desde la portada, no el panel.
     path('api/metricas/visita/', RegistrarVisitaView.as_view(), name='registrar-visita'),
     path('gestion/', include('panel.urls')),
+    # Kits con código (convenios): sitio aparte del Aula, sin cuentas.
+    path('kit/', include('kits.urls')),
 ]
 
 # Portadas de los videos de la landing. Solo en desarrollo: en producción las

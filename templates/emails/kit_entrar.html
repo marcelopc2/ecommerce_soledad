@@ -1,0 +1,26 @@
+{% extends 'emails/base.html' %}
+
+{% block asunto %}Tu link para entrar{% endblock %}
+{% block preheader %}Aprieta el botón y entras directo a los manuales de tu kit.{% endblock %}
+{% block titulo %}Entra a tus manuales{% endblock %}
+
+{% block contenido %}
+  {% include 'emails/_p.html' with texto="Pediste entrar a los manuales de tu kit Ingenio Blocks. Aprieta el botón y entras directo, sin contraseña:" %}
+
+  {% include 'emails/_boton.html' with url=link texto="Entrar a mis manuales" %}
+
+  <p style="margin:16px 0 14px; font-family:Arial,Helvetica,sans-serif; font-size:13px; line-height:1.7; color:#8a8095;">
+    El link sirve por {{ minutos }} minutos y una sola vez. Si se venció, pide otro
+    con tu correo.
+  </p>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 0;">
+    <tr>
+      <td bgcolor="#fdf6ec" style="background-color:#fdf6ec; border-left:4px solid #ff6101; border-radius:8px; padding:14px 18px;">
+        <p style="margin:0; font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.6; color:#7a4a12;">
+          <strong>¿No lo pediste tú?</strong> Ignora este correo: nadie puede entrar sin este link.
+        </p>
+      </td>
+    </tr>
+  </table>
+{% endblock %}

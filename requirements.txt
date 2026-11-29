@@ -25,3 +25,5 @@ nh3==0.3.7
 # imagen (panel.views.correo_imagen). Faltaba acá: en el servidor el botón de
 # imagen del editor daba error 500.
 pillow==12.3.0
+# Los códigos QR de los stickers de los kits con código (kits/). Python puro.
+segno==1.6.6

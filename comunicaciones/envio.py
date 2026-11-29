@@ -53,6 +53,14 @@ def correos_de_la_audiencia(audiencia):
     if audiencia == EnvioMasivo.PRUEBA:
         return sorted(normalizar(c) for c in correos_de_gestion())
 
+    if audiencia == EnvioMasivo.KITS:
+        from kits.models import CodigoKit
+        correos = {normalizar(e) for e in CodigoKit.objects
+                   .filter(acepta_novedades=True, desactivado=False).exclude(email='')
+                   .values_list('email', flat=True)}
+        correos.discard('')
+        return sorted(correos - set(correos_de_gestion()))
+
     alumnos = (Membership.objects
                .filter(user__is_staff=False, user__is_active=True)
                .exclude(user__email=''))

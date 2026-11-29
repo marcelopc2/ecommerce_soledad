@@ -1,0 +1,33 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}Nuevo lote de códigos{% endblock %}
+{% block crumb %}Kits promoción{% endblock %}
+{% block heading %}Nuevo lote de códigos{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:kits' %}" class="btn btn-ghost"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+{% endblock %}
+
+{% block content %}
+<div class="row"><div class="col-lg-7 col-xl-6">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="pnl-card"><div class="card-pad">
+      <div class="form-section-title"><i class="bi bi-qr-code"></i> Los códigos</div>
+      {% for campo in form %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {{ campo }}
+        <div class="pnl-campo-ayuda"><i class="bi bi-info-circle"></i> {{ campo.help_text }}</div>
+        {% for e in campo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+      <p class="pnl-campo-ayuda">
+        Cada código es único y nunca se repite con los de otros lotes. Después de crearlos
+        imprimes los stickers (20 por hoja carta) y pegas uno en el folleto de cada kit.
+      </p>
+      <button type="submit" class="btn btn-brand"><i class="bi bi-magic me-1"></i> Crear códigos</button>
+    </div></div>
+  </form>
+</div></div>
+{% endblock %}
