@@ -894,7 +894,6 @@ class VentanaPromo(models.Model):
         help_text='«Termina en 2 d 14 h 03 m». Cuenta hasta la fecha «Hasta»: sin esa fecha no se muestra.')
     condiciones = models.CharField('Letra chica', max_length=200, blank=True,
                                    help_text='Ej. «Válido hasta el 24-12 o hasta agotar stock. No acumulable.»')
-    mostrar_sello = models.BooleanField('Sello con la oferta sobre la imagen', default=True)
     texto_no = models.CharField('Texto para cerrar', max_length=40, blank=True, default='No, gracias')
     boton_texto = models.CharField('Texto del botón', max_length=40, blank=True)
     boton_url = models.CharField('Enlace del botón', max_length=300, blank=True,
@@ -902,8 +901,6 @@ class VentanaPromo(models.Model):
     color_fondo = models.CharField(max_length=7, default='#590599')
     color_fondo2 = models.CharField(max_length=7, default='#2f0053')
     color_acento = models.CharField(max_length=7, default='#ffcb00')
-    adorno = models.CharField('Adorno', max_length=8, blank=True,
-                              help_text='Un emoji que acompaña al título. Ej. 🎄')
 
     # --- Acomodo (se arrastra en el editor) ---
     # Medidas relativas al ancho del panel de color, así se ve igual en el
@@ -911,9 +908,12 @@ class VentanaPromo(models.Model):
     imagen_x = models.FloatField(default=0)        # corrimiento, % del ancho
     imagen_y = models.FloatField(default=0)
     imagen_escala = models.FloatField(default=1)   # 1 = tamaño normal
-    adorno_x = models.FloatField(default=8)        # posición, % del ancho / alto
-    adorno_y = models.FloatField(default=6)
-    adorno_tam = models.FloatField(default=12)     # % del ancho
+    # Stickers sobre el panel de color: emojis y textos (como el sello «20% OFF»),
+    # cada uno con su lugar, tamaño y giro. Lista de
+    # {'tipo': 'emoji'|'texto', 'valor': '🎄', 'x': 12, 'y': 10, 'tam': 12, 'giro': -10}
+    # x, y = centro, en % del panel; tam = % del ancho; giro en grados.
+    # La limpia panel/promos.py (VentanaPromoForm.clean_stickers).
+    stickers = models.JSONField(default=list, blank=True)
 
     DIAGONAL, VERTICAL, HORIZONTAL, CIRCULAR, SOLIDO = 'diagonal', 'vertical', 'horizontal', 'circular', 'solido'
     TIPOS_FONDO = [(DIAGONAL, 'Degradado diagonal'), (VERTICAL, 'Degradado de arriba a abajo'),
@@ -955,6 +955,11 @@ class VentanaPromo(models.Model):
         if self.hasta and self.hasta <= ahora:
             return 'terminada'
         return 'visible'
+
+    @property
+    def primer_emoji(self):
+        """Para la miniatura de la lista del panel."""
+        return next((s.get('valor') for s in self.stickers or [] if s.get('tipo') == 'emoji'), '')
 
     @classmethod
     def la_que_se_ve(cls):

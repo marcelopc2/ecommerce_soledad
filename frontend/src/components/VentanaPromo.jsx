@@ -144,15 +144,18 @@ export default function VentanaPromo() {
           '--vp-fondo': v.color_fondo, '--vp-fondo2': v.color_fondo2, '--vp-acento': v.color_acento,
           // Cómo la acomodaron en el editor del panel (ver VentanaPromo.css).
           '--vp-img-x': v.imagen_x ?? 0, '--vp-img-y': v.imagen_y ?? 0, '--vp-img-s': v.imagen_escala ?? 1,
-          '--vp-ad-x': v.adorno_x ?? 8, '--vp-ad-y': v.adorno_y ?? 6, '--vp-ad-t': v.adorno_tam ?? 12,
         }}
       >
         <button ref={cerrarRef} type="button" className="vp-cerrar" aria-label="Cerrar" onClick={cerrar}>×</button>
 
         <div className="vp-visual" aria-hidden="true">
-          {v.adorno && <span className="vp-adorno">{v.adorno}</span>}
           <img className="vp-imagen" src={v.imagen || bloques} alt="" />
-          {v.oferta && v.mostrar_sello !== false && <span className="vp-sello">{v.oferta}</span>}
+          {(v.stickers || []).map((s, i) => (
+            <span key={i} className={`vp-sticker vp-sticker-${s.tipo}`}
+                  style={{ '--x': s.x, '--y': s.y, '--tam': s.tam, '--giro': s.giro }}>
+              {s.valor}
+            </span>
+          ))}
         </div>
 
         <div className="vp-contenido">

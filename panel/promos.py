@@ -20,12 +20,15 @@ SAL_VISTA = 'ventana-promo-vista'
 
 #: Los interruptores de «Qué se muestra» del editor (ver promo_form.html).
 BLOQUES = [
-    ('etiqueta', 'Etiqueta'), ('oferta', 'Oferta en grande'), ('sello', 'Sello sobre la imagen'),
+    ('etiqueta', 'Etiqueta'), ('oferta', 'Oferta en grande'),
     ('texto', 'Texto'), ('contador', 'Cuenta regresiva'), ('cupon', 'Cupón para copiar'),
     ('boton', 'Botón de compra'), ('no', 'Botón «No, gracias»'), ('condiciones', 'Letra chica'),
 ]
-#: Los adornos para elegir con un clic.
-EMOJIS = '🎄 🎅 🎁 ⭐ 🎆 🥂 🎒 📚 ✏️ 🐣 🐰 🌷 ❄️ ⛄ 🇨🇱 🪁 🎃 👻 🦇 ⚡ 🔥 💜 🧱 🚀 🎉 🏷️'.split()
+#: Los stickers de emoji para elegir con un clic.
+EMOJIS = ('🎄 🎅 🤶 🦌 ⛄ ❄️ 🎁 🔔 ⭐ ✨ 🌟 🎆 🎇 🥂 🍾 🎉 🎊 🎈 🎒 📚 ✏️ 🖍️ 📐 🧠 🐣 🐰 🥚 🌷 🌸 '
+          '🇨🇱 🪁 🥟 🍷 🎃 👻 🦇 🕷️ 🍬 ⚡ 🔥 💥 💯 🏷️ 💸 🛒 ❤️ 💜 💛 🧱 🚀 🤖 ⚙️ 🔧 🏆 😍 🥳').split()
+#: Cuántos stickers caben (sobre el panel de color).
+MAX_STICKERS = 20
 #: Combinaciones de colores para elegir con un clic (color 1, color 2, nombre).
 PALETAS = [
     ('#590599', '#2f0053', 'Ingenio Blocks'), ('#b91c1c', '#14532d', 'Navidad'),
@@ -41,10 +44,10 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = VentanaPromo
         fields = ['nombre', 'plantilla', 'etiqueta', 'oferta', 'titulo', 'contenido_html', 'imagen',
-                  'cupon', 'mostrar_contador', 'condiciones', 'mostrar_sello', 'texto_no',
-                  'imagen_x', 'imagen_y', 'imagen_escala', 'adorno_x', 'adorno_y', 'adorno_tam',
+                  'cupon', 'mostrar_contador', 'condiciones', 'texto_no',
+                  'imagen_x', 'imagen_y', 'imagen_escala', 'stickers',
                   'fondo_tipo', 'fondo_puntos', 'fondo_marco',
-                  'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2', 'adorno',
+                  'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2',
                   'activa', 'desde', 'hasta', 'frecuencia']
         # Los textos se escriben sobre la ventana misma (editor visual en
         # promo_form.html); estos campos ocultos solo los llevan al servidor.
@@ -53,11 +56,10 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
             'contenido_html': forms.HiddenInput(),
             'etiqueta': forms.HiddenInput(), 'oferta': forms.HiddenInput(), 'titulo': forms.HiddenInput(),
             'condiciones': forms.HiddenInput(), 'boton_texto': forms.HiddenInput(),
-            'cupon': forms.HiddenInput(), 'adorno': forms.HiddenInput(), 'texto_no': forms.HiddenInput(),
+            'cupon': forms.HiddenInput(), 'texto_no': forms.HiddenInput(),
             # El acomodo se arrastra y el tipo de fondo se elige con botones.
             'imagen_x': forms.HiddenInput(), 'imagen_y': forms.HiddenInput(), 'imagen_escala': forms.HiddenInput(),
-            'adorno_x': forms.HiddenInput(), 'adorno_y': forms.HiddenInput(), 'adorno_tam': forms.HiddenInput(),
-            'fondo_tipo': forms.HiddenInput(),
+            'stickers': forms.HiddenInput(), 'fondo_tipo': forms.HiddenInput(),
             'color_fondo': forms.TextInput(attrs={'type': 'color'}),
             'color_fondo2': forms.TextInput(attrs={'type': 'color'}),
             'desde': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
@@ -70,13 +72,12 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
         for nombre in ('color_fondo', 'color_fondo2'):
             self.fields[nombre].widget.attrs['class'] = 'form-control form-control-color'
         self.fields['desde'].input_formats = ['%Y-%m-%dT%H:%M']
-        for nombre in list(self.LIMITES) + ['fondo_tipo']:
+        for nombre in list(self.LIMITES) + ['fondo_tipo', 'stickers']:
             self.fields[nombre].required = False   # si no llegan, quedan como venían
         self.fields['hasta'].input_formats = ['%Y-%m-%dT%H:%M']
 
     # Que nada quede fuera de la ventana aunque llegue un número raro.
-    LIMITES = {'imagen_x': (-60, 60, 0), 'imagen_y': (-60, 60, 0), 'imagen_escala': (0.3, 2.5, 1),
-               'adorno_x': (0, 92, 8), 'adorno_y': (0, 92, 6), 'adorno_tam': (4, 40, 12)}
+    LIMITES = {'imagen_x': (-60, 60, 0), 'imagen_y': (-60, 60, 0), 'imagen_escala': (0.3, 2.5, 1)}
 
     def _limitar(self, nombre):
         bajo, alto, defecto = self.LIMITES[nombre]
@@ -86,9 +87,30 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
     def clean_imagen_x(self): return self._limitar('imagen_x')
     def clean_imagen_y(self): return self._limitar('imagen_y')
     def clean_imagen_escala(self): return self._limitar('imagen_escala')
-    def clean_adorno_x(self): return self._limitar('adorno_x')
-    def clean_adorno_y(self): return self._limitar('adorno_y')
-    def clean_adorno_tam(self): return self._limitar('adorno_tam')
+
+    def clean_stickers(self):
+        """Solo lo que el sitio sabe dibujar, y dentro del panel. Los textos se
+        muestran como texto (React los escapa): no pueden traer HTML."""
+        crudo = self.cleaned_data.get('stickers')
+        if not isinstance(crudo, list):
+            return []
+        limpios = []
+        for s in crudo[:MAX_STICKERS]:
+            if not isinstance(s, dict) or s.get('tipo') not in ('emoji', 'texto'):
+                continue
+            valor = str(s.get('valor') or '').strip()[:8 if s['tipo'] == 'emoji' else 30]
+            if not valor:
+                continue
+
+            def numero(clave, bajo, alto, defecto):
+                try:
+                    return round(max(bajo, min(alto, float(s.get(clave, defecto)))), 1)
+                except (TypeError, ValueError):
+                    return defecto
+            limpios.append({'tipo': s['tipo'], 'valor': valor,
+                            'x': numero('x', 0, 100, 50), 'y': numero('y', 0, 100, 50),
+                            'tam': numero('tam', 3, 40, 10), 'giro': numero('giro', -180, 180, 0)})
+        return limpios
 
     def clean_fondo_tipo(self):
         tipo = self.cleaned_data.get('fondo_tipo')
@@ -154,6 +176,7 @@ def formulario(request, pk=None):
         'form': form, 'ventana': ventana, 'plantillas': PLANTILLAS, 'section': 'cfg-promos',
         'url_vista': url_vista(ventana) if ventana else '',
         'bloques': BLOQUES, 'paletas': PALETAS, 'emojis': EMOJIS, 'tipos_fondo': VentanaPromo.TIPOS_FONDO,
+        'max_stickers': MAX_STICKERS,
     })
 
 

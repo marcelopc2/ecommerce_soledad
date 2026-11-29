@@ -19,15 +19,20 @@
 
 {% block content %}
 {% comment %}
-  Editor visual: la ventana se edita sobre sí misma. Cada texto con .ed se
-  escribe ahí mismo (contenteditable) y se copia a su campo oculto; el texto
-  largo usa Quill en modo «burbuja» (la barra de formato aparece al
-  seleccionar). A la derecha, solo lo que no es texto: colores, qué se
-  muestra, adónde lleva el botón y fechas.
+  Editor visual: la ventana se edita sobre sí misma.
+  - Los textos con .ed se escriben ahí mismo (contenteditable) y se copian a su
+    campo oculto; el texto largo usa Quill en modo «burbuja».
+  - La imagen y los stickers (emojis y textos tipo sello) se arrastran; el
+    sticker elegido muestra una barra para tamaño, giro, duplicar y borrar.
+  - A la derecha, lo que no es texto: qué se muestra, fondo, botón y fechas.
 
-  El dibujo (.vp-*) y su estilo son los mismos de la portada:
+  El dibujo (.vp-*) y su estilo son los de la portada:
   panel/static/panel/ventana-promo.css es copia de
   frontend/src/components/VentanaPromo.css (una prueba revisa que sean iguales).
+
+  OJO con hx-boost: al guardar, el panel restaura `class` y `style` de los
+  elementos que tienen id. Por eso lo que el editor pinta se busca por
+  data-ed y no por id.
 {% endcomment %}
 <form method="post" enctype="multipart/form-data" novalidate id="promo-form">
   {% csrf_token %}
@@ -47,14 +52,15 @@
 
   <div class="ed-layout">
     {# ---------------- Lienzo ---------------- #}
-    <div class="pnl-card ed-lienzo-card">
+    <div class="pnl-card ed-lienzo-card" data-ed="lienzo">
       <div class="ed-barra">
         <select id="ed-plantilla" class="form-select form-select-sm" aria-label="Cargar una plantilla">
           <option value="">Cargar plantilla…</option>
-          {% for p in plantillas %}<option value="{{ p.clave }}">{{ p.adorno }} {{ p.nombre }}</option>{% endfor %}
+          {% for p in plantillas %}<option value="{{ p.clave }}">{{ p.nombre }}</option>{% endfor %}
         </select>
         {{ plantillas|json_script:"promo-plantillas" }}
-        <span class="ed-tip d-none d-lg-inline"><i class="bi bi-cursor-text"></i> Haz clic en cualquier texto para cambiarlo</span>
+        <button type="button" class="btn btn-sm btn-ghost" id="ed-agregar-emoji"><i class="bi bi-emoji-smile me-1"></i>Emoji</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="ed-agregar-texto"><i class="bi bi-fonts me-1"></i>Texto</button>
         <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Tamaño">
           <button type="button" class="btn btn-ghost active" data-aparato="pc"><i class="bi bi-laptop me-1"></i>Computador</button>
           <button type="button" class="btn btn-ghost" data-aparato="movil"><i class="bi bi-phone me-1"></i>Celular</button>
@@ -65,12 +71,11 @@
         <div class="vp-escala" data-ed="escala">
           <div class="vp-caja" data-ed="vp">
             <span class="vp-cerrar" aria-hidden="true">×</span>
-            <div class="vp-visual">
-              <button type="button" class="vp-adorno ed-adorno ed-arrastra" id="ed-adorno-btn" title="Arrástralo para moverlo · clic para cambiarlo"></button>
+            <div class="vp-visual" data-ed="visual">
               <img class="vp-imagen ed-arrastra" id="vp-imagen" alt="" title="Arrástrala para moverla" draggable="false"
                    src="{% if ventana.imagen %}{{ ventana.imagen.url }}{% else %}{% static 'panel/promo-bloques.png' %}{% endif %}"
                    data-defecto="{% static 'panel/promo-bloques.png' %}">
-              <span class="vp-sello" data-bloque="sello"></span>
+              <div class="ed-capa-stickers" data-ed="stickers"></div>
               <div class="ed-imagen-acciones">
                 <button type="button" class="ed-chip" id="ed-imagen-cambiar"><i class="bi bi-image"></i> Cambiar</button>
                 <button type="button" class="ed-chip" id="ed-imagen-bloques" title="Volver a los bloques de Ingenio Blocks"><i class="bi bi-bricks"></i></button>
@@ -84,7 +89,7 @@
               <p class="vp-oferta ed" data-campo="oferta" data-bloque="oferta" data-ph="20% OFF"></p>
               <h2 class="vp-titulo ed" data-campo="titulo" data-ph="Título de la promoción"></h2>
               <div class="vp-texto ed-rico" data-ed="texto" data-bloque="texto"></div>
-              <div class="vp-contador" id="ed-contador" data-bloque="contador">
+              <div class="vp-contador" data-ed="contador" data-bloque="contador">
                 <div><b>00</b><span>días</span></div><div><b>00</b><span>horas</span></div>
                 <div><b>00</b><span>min</span></div><div><b>00</b><span>seg</span></div>
               </div>
@@ -100,16 +105,26 @@
         </div>
       </div>
 
-      <div class="ed-emojis" id="ed-emojis" hidden>
-        {% for e in emojis %}
-          <button type="button" data-emoji="{{ e }}">{{ e }}</button>
-        {% endfor %}
-        <button type="button" data-emoji="" class="ed-emojis-nada">Sin adorno</button>
-        <label class="ed-emojis-tam">Tamaño <input type="range" id="ed-adorno-tam" min="4" max="40" step="0.5"></label>
+      {# Barra del sticker elegido #}
+      <div class="ed-sticker-barra" data-ed="barra" hidden>
+        <button type="button" class="ed-chip" data-hacer="emoji" title="Cambiar el emoji"><i class="bi bi-emoji-smile"></i></button>
+        <button type="button" class="ed-chip" data-hacer="escribir" title="Cambiar el texto"><i class="bi bi-pencil"></i></button>
+        <label class="ed-chip ed-tamano" title="Tamaño"><i class="bi bi-arrows-angle-expand"></i>
+          <input type="range" data-ajuste="tam" min="3" max="40" step="0.5"></label>
+        <label class="ed-chip ed-tamano" title="Girar"><i class="bi bi-arrow-repeat"></i>
+          <input type="range" data-ajuste="giro" min="-180" max="180" step="1"></label>
+        <button type="button" class="ed-chip" data-hacer="duplicar" title="Duplicar"><i class="bi bi-copy"></i></button>
+        <button type="button" class="ed-chip" data-hacer="adelante" title="Traer adelante"><i class="bi bi-front"></i></button>
+        <button type="button" class="ed-chip ed-chip-peligro" data-hacer="borrar" title="Borrar (tecla Supr)"><i class="bi bi-trash"></i></button>
       </div>
+
+      <div class="ed-emojis" data-ed="emojis" hidden>
+        {% for e in emojis %}<button type="button" data-emoji="{{ e }}">{{ e }}</button>{% endfor %}
+      </div>
+
       <p class="pnl-campo-ayuda mb-0 mt-2">
-        Arrastra la imagen y el adorno para acomodarlos. Selecciona una parte del texto largo para ponerle negrita, color o un link.
-        {% if not url_vista %}Al guardar aparece «Ver en la portada», para verla en la página de verdad.{% endif %}
+        Haz clic en un texto para cambiarlo. Arrastra la imagen y los stickers; haz clic en un sticker para agrandarlo,
+        girarlo, duplicarlo o borrarlo. Agrega más con «Emoji» y «Texto» (hasta {{ max_stickers }}).
       </p>
     </div>
 
@@ -134,7 +149,7 @@
               <label class="form-check-label" for="b-{{ clave }}">{{ nombre }}</label>
             </div>
           {% endfor %}
-          {{ form.mostrar_sello.as_hidden }}{{ form.mostrar_contador.as_hidden }}
+          {{ form.mostrar_contador.as_hidden }}
         </div>
       </div></div>
 
@@ -146,7 +161,7 @@
           {% endfor %}
         </div>
         <div class="cell-sub mb-2" id="ed-tipo-nombre"></div>
-        <div class="ed-paletas" id="ed-paletas">
+        <div class="ed-paletas">
           {% for p in paletas %}
             <button type="button" class="ed-paleta" data-c1="{{ p.0 }}" data-c2="{{ p.1 }}" title="{{ p.2 }}"
                     style="background:linear-gradient(135deg,{{ p.0 }},{{ p.1 }})"></button>
@@ -154,7 +169,7 @@
         </div>
         <div class="d-flex gap-3 mt-2 align-items-center">
           <label class="ed-color" title="Color principal">{{ form.color_fondo }}<span>Color 1</span></label>
-          <label class="ed-color" id="ed-color2" title="Segundo color del degradado">{{ form.color_fondo2 }}<span>Color 2</span></label>
+          <label class="ed-color" data-ed="color2" title="Segundo color del degradado">{{ form.color_fondo2 }}<span>Color 2</span></label>
         </div>
         <div class="form-check form-switch mt-3 mb-1">{{ form.fondo_puntos }}
           <label class="form-check-label" for="{{ form.fondo_puntos.id_for_label }}">Puntitos de adorno</label></div>
@@ -162,7 +177,7 @@
           <label class="form-check-label" for="{{ form.fondo_marco.id_for_label }}">Marco punteado</label></div>
       </div></div>
 
-      <div class="pnl-card" id="ed-destino"><div class="card-pad">
+      <div class="pnl-card" data-ed="destino"><div class="card-pad">
         <div class="form-section-title"><i class="bi bi-link-45deg"></i> El botón lleva a</div>
         <select class="form-select" id="ed-destino-select">
           <option value="/#kits">Los productos</option>
@@ -199,17 +214,16 @@
 {% block scripts %}
 <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.bubble.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800;900&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
-<link href="{% static 'panel/ventana-promo.css' %}?v=4" rel="stylesheet">
+<link href="{% static 'panel/ventana-promo.css' %}?v=5" rel="stylesheet">
 <style>
   .ed-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start; }
   @media (max-width:1199px) { .ed-layout { grid-template-columns:1fr; } }
-  .ed-lienzo-card { padding:16px; }
+  .ed-lienzo-card { padding:16px; position:relative; }
   @media (min-width:1200px) { .ed-lienzo-card { position:sticky; top:16px; } }
   .ed-lateral { display:flex; flex-direction:column; gap:14px; }
   .ed-lateral .pnl-card { margin:0; }
-  .ed-barra { display:flex; gap:12px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
-  .ed-barra select { width:auto; min-width:220px; }
-  .ed-tip { font-size:12.5px; color:#8a8095; }
+  .ed-barra { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .ed-barra select { width:auto; min-width:210px; }
   .ed-switches .form-check { margin-bottom:6px; }
   .ed-paletas { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
   .ed-paleta { aspect-ratio:1; border-radius:10px; border:2px solid #fff; box-shadow:0 0 0 1px #e2dcea; cursor:pointer; }
@@ -220,13 +234,6 @@
   .ed-tipo.activa { border-color:#8200db; box-shadow:0 0 0 2px rgba(130,0,219,.18); }
   .ed-color { display:flex; align-items:center; gap:6px; font-size:12.5px; color:#6b6178; margin:0; cursor:pointer; }
   .ed-color input { width:38px; height:38px; padding:2px; }
-  .vp-muestra .ed-arrastra { cursor:grab; touch-action:none; user-select:none; }
-  .vp-muestra .ed-arrastra.arrastrando { cursor:grabbing; outline:2px solid rgba(255,255,255,.85); outline-offset:4px; border-radius:8px; }
-  .vp-muestra .vp-visual:hover .vp-imagen.ed-arrastra:not(.arrastrando) { outline:2px dashed rgba(255,255,255,.6); outline-offset:6px; border-radius:8px; }
-  .ed-tamano { display:flex; align-items:center; gap:6px; }
-  .ed-tamano input { width:90px; accent-color:#8200db; }
-  .ed-emojis-tam { grid-column:1 / -1; display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:#6b6178; margin:4px 0 0; }
-  .ed-emojis-tam input { flex:1; accent-color:#8200db; }
 
   /* El fondo oscuro de la portada detrás; la ventana a su tamaño real, achicada para que quepa. */
   .vp-muestra { background:#1d1530; border-radius:16px; padding:28px 20px; overflow:hidden; }
@@ -239,54 +246,62 @@
   .vp-muestra .vp-caja.vp-movil { grid-template-columns:1fr; width:380px; max-width:380px; }
   .vp-movil .vp-visual { min-height:190px; }
   .vp-movil .vp-imagen { width:46%; max-height:160px; }
-  .vp-movil .vp-adorno { font-size:34px; top:20px; left:22px; }
-  .vp-movil .vp-sello { font-size:17px; bottom:18px; padding:7px 16px; }
   .vp-movil .vp-contenido { padding:24px 22px 22px; }
   .vp-movil .vp-oferta { font-size:44px; }
   .vp-movil .vp-titulo { font-size:21px; }
 
-  /* Lo que se puede editar: se marca al pasar el mouse. */
+  /* Textos editables: se marcan al pasar el mouse. */
   .vp-muestra .ed, .vp-muestra .ed-rico { outline:2px dashed transparent; outline-offset:4px; border-radius:6px; cursor:text; transition:outline-color .12s; }
   .vp-muestra .ed:hover, .vp-muestra .ed-rico:hover { outline-color:rgba(130,0,219,.45); }
-  .vp-muestra .ed:focus, .vp-muestra .ed-rico.ql-container.ql-focus, .vp-muestra .ed-rico:focus-within { outline:2px solid #8200db; }
+  .vp-muestra .ed:focus, .vp-muestra .ed-rico:focus-within { outline:2px solid #8200db; }
   .vp-muestra .ed:empty::before { content:attr(data-ph); opacity:.4; }
-  .vp-muestra .vp-boton.ed, .vp-muestra .vp-no.ed { cursor:text; }
-  .vp-muestra .ed-clic { cursor:pointer; }
   .vp-muestra .ed-rico.ql-container { font-family:inherit; font-size:inherit; height:auto; }
   .vp-muestra .ed-rico .ql-editor { padding:0; font:inherit; line-height:inherit; color:inherit; overflow:visible; }
   .vp-muestra .ed-rico .ql-editor.ql-blank::before { left:0; right:0; font-style:normal; color:#b7aec5; }
   .vp-muestra .ed-rico .ql-tooltip { z-index:20; }
-  .vp-muestra .ed-adorno { border:0; background:none; padding:0; cursor:pointer; outline:2px dashed transparent; outline-offset:4px; border-radius:8px; min-width:40px; min-height:40px; }
-  .vp-muestra .ed-adorno:hover { outline-color:rgba(255,255,255,.7); }
-  .vp-muestra .ed-adorno:empty::before { content:'＋'; font-size:22px; color:rgba(255,255,255,.75); }
-  .ed-imagen-acciones { position:absolute; z-index:3; top:14px; right:14px; display:flex; gap:6px; opacity:0; transition:opacity .15s; }
+
+  /* Lo que se arrastra */
+  .vp-muestra .ed-arrastra, .vp-muestra .vp-sticker { cursor:grab; touch-action:none; user-select:none; }
+  .vp-muestra .vp-visual:hover .vp-imagen:not(.arrastrando) { outline:2px dashed rgba(255,255,255,.55); outline-offset:6px; border-radius:8px; }
+  .vp-muestra .arrastrando { cursor:grabbing !important; }
+  .vp-muestra .vp-sticker:hover { outline:2px dashed rgba(255,255,255,.75); outline-offset:5px; }
+  .vp-muestra .vp-sticker.elegido { outline:2px solid #fff; outline-offset:5px; box-shadow:0 0 0 6px rgba(130,0,219,.35); }
+  .vp-muestra .vp-sticker[contenteditable=true] { cursor:text; user-select:text; }
+  .ed-capa-stickers { position:absolute; inset:0; z-index:2; pointer-events:none; }
+  .ed-capa-stickers .vp-sticker { pointer-events:auto; }
+
+  .ed-imagen-acciones { position:absolute; z-index:4; top:14px; right:14px; display:flex; gap:6px; opacity:0; transition:opacity .15s; }
   .vp-visual:hover .ed-imagen-acciones { opacity:1; }
-  .ed-chip { border:0; border-radius:99px; padding:7px 12px; background:rgba(255,255,255,.95); color:#2f0053; font-size:13px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,.25); cursor:pointer; }
+  .ed-chip { border:0; border-radius:99px; padding:7px 11px; background:rgba(255,255,255,.96); color:#2f0053; font-size:13px; font-weight:700;
+    box-shadow:0 4px 12px rgba(0,0,0,.25); cursor:pointer; margin:0; }
+  .ed-chip:hover { background:#f1e6fd; }
+  .ed-chip-peligro { color:#c62828; }
+  .ed-tamano { display:flex; align-items:center; gap:6px; }
+  .ed-tamano input { width:84px; accent-color:#8200db; }
+  .ed-sticker-barra { position:absolute; z-index:25; display:flex; gap:6px; padding:6px; background:#2f0053; border-radius:99px;
+    box-shadow:0 12px 26px rgba(0,0,0,.35); }
+  .ed-sticker-barra[hidden] { display:none; }
   .ed-emojis { position:absolute; z-index:30; background:#fff; border-radius:14px; padding:10px; box-shadow:0 14px 30px rgba(0,0,0,.25);
-    display:grid; grid-template-columns:repeat(7,38px); gap:4px; }
+    display:grid; grid-template-columns:repeat(10,36px); gap:4px; max-height:260px; overflow:auto; }
   .ed-emojis[hidden] { display:none; }
-  .ed-emojis button { border:0; background:#f6f2fb; border-radius:8px; font-size:20px; height:38px; cursor:pointer; }
+  .ed-emojis button { border:0; background:#f6f2fb; border-radius:8px; font-size:19px; height:36px; cursor:pointer; }
   .ed-emojis button:hover { background:#ece2f9; }
-  .ed-emojis .ed-emojis-nada { grid-column:1 / -1; font-size:13px; font-weight:600; color:#6b6178; }
-  .ed-lienzo-card { position:relative; }
 </style>
 <script>
   (function () {
   // Como el editor de correos: arranca al cargar y otra vez cada vez que el panel
   // termina de cambiar la página (hx-boost), p. ej. después de Guardar.
   function iniciarEditor() {
-    // Se arranca si el lienzo todavía no tiene el editor puesto. No se marca el
-    // <form>: al guardar, el panel cambia el contenido de la página pero puede
-    // conservar ese mismo elemento, y con la marca puesta el editor nuevo no
-    // arrancaba (salía sin colores y con el texto desarmado).
     var form = document.getElementById('promo-form')
-    var lienzoTexto = document.querySelector('[data-ed=texto]')
+    var ed = function (n) { return document.querySelector('[data-ed=' + n + ']') }
+    var lienzoTexto = ed('texto')
+    // Se marca el elemento nuevo de cada página, no el <form> (hx-boost puede conservarlo).
     if (!form || !lienzoTexto || lienzoTexto.dataset.arrancado) return
-    lienzoTexto.dataset.arrancado = '1'   // en el elemento nuevo de cada página, no en el <form>
+    lienzoTexto.dataset.arrancado = '1'
+
     var $ = function (id) { return document.getElementById(id) }
     var campo = function (n) { return form.querySelector('[name=' + n + ']') }
-    var ed = function (n) { return document.querySelector('[data-ed=' + n + ']') }
-    var vp = ed('vp'), muestra = ed('muestra'), escala = ed('escala')
+    var vp = ed('vp'), muestra = ed('muestra'), escala = ed('escala'), visual = ed('visual'), lienzo = ed('lienzo')
     var quill
 
     // ---------- La ventana a tamaño real, achicada para que quepa ----------
@@ -297,6 +312,7 @@
       escala.style.width = ancho + 'px'
       escala.style.height = (vp.offsetHeight * f) + 'px'
       escala.style.marginLeft = Math.max(0, (disponible - ancho * f) / 2) + 'px'
+      ubicarBarra()
     }
     window.addEventListener('resize', ajustar)
     if (window.ResizeObserver) new ResizeObserver(ajustar).observe(vp)
@@ -310,23 +326,21 @@
 
     // ---------- Textos que se escriben sobre la ventana ----------
     var editables = Array.prototype.slice.call(vp.querySelectorAll('.ed[data-campo]'))
-    function sello() { vp.querySelector('.vp-sello').textContent = campo('oferta').value }
+    function pegarSoloTexto(e) {
+      e.preventDefault()
+      document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'))
+    }
     editables.forEach(function (el) {
       el.setAttribute('contenteditable', 'true')
-      el.setAttribute('spellcheck', 'true')
       el.textContent = campo(el.dataset.campo).value
       el.addEventListener('input', function () {
         var v = el.textContent.replace(/\s+/g, ' ').trim()
         if (el.dataset.campo === 'cupon') v = v.toUpperCase().replace(/\s/g, '')
         campo(el.dataset.campo).value = v
         if (!v) el.innerHTML = ''           // para que vuelva a salir el texto guía
-        sello()
       })
       el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur() } })
-      el.addEventListener('paste', function (e) {   // pegar solo texto, sin el formato de otro lado
-        e.preventDefault()
-        document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'))
-      })
+      el.addEventListener('paste', pegarSoloTexto)
       el.addEventListener('blur', function () { if (el.dataset.campo === 'cupon') el.textContent = campo('cupon').value })
     })
 
@@ -334,26 +348,28 @@
     // Apagar un bloque vacía su campo (así no sale en la portada) pero se
     // recuerda lo escrito, por si se vuelve a prender.
     var BLOQUES = {
-      etiqueta: { campos: ['etiqueta'] }, oferta: { campos: ['oferta'] }, sello: { bool: 'mostrar_sello' },
+      etiqueta: { campos: ['etiqueta'] }, oferta: { campos: ['oferta'] },
       texto: { campos: ['contenido_html'] }, contador: { bool: 'mostrar_contador' }, cupon: { campos: ['cupon'] },
       boton: { campos: ['boton_texto'] }, no: { campos: ['texto_no'] }, condiciones: { campos: ['condiciones'] },
     }
     var guardado = {}
-    function boolDe(n) { var c = campo(n); return c.value === 'True' || c.value === 'on' || c.value === 'true' }
+    function boolDe(n) { var v = campo(n).value; return v === 'True' || v === 'on' || v === 'true' }
     function encendido(clave) {
       var b = BLOQUES[clave]
       return b.bool ? boolDe(b.bool) : b.campos.some(function (n) { return campo(n).value })
     }
     function mostrarBloque(clave, si) {
       vp.querySelectorAll('[data-bloque=' + clave + ']').forEach(function (el) { el.classList.toggle('apagado', !si) })
-      if (clave === 'oferta') vp.querySelector('[data-bloque=sello]').classList.toggle('apagado', !si || !boolDe('mostrar_sello'))
-      if (clave === 'boton') $('ed-destino').hidden = !si
+      if (clave === 'boton') ed('destino').hidden = !si
       ajustar()
+    }
+    function pintarBloques() {
+      document.querySelectorAll('[data-alternar]').forEach(function (sw) {
+        sw.checked = encendido(sw.dataset.alternar); mostrarBloque(sw.dataset.alternar, sw.checked)
+      })
     }
     document.querySelectorAll('[data-alternar]').forEach(function (sw) {
       var clave = sw.dataset.alternar, b = BLOQUES[clave]
-      sw.checked = encendido(clave)
-      mostrarBloque(clave, sw.checked)
       sw.addEventListener('change', function () {
         if (b.bool) campo(b.bool).value = sw.checked ? 'True' : 'False'
         else b.campos.forEach(function (n) {
@@ -371,7 +387,6 @@
         if (clave === 'contador' && sw.checked && !campo('hasta').value) {
           campo('hasta').classList.add('is-invalid'); campo('hasta').focus()
         }
-        sello()
       })
     })
     campo('hasta').addEventListener('input', function () { this.classList.remove('is-invalid') })
@@ -383,7 +398,7 @@
         var s = Math.max(0, Math.floor((new Date(h).getTime() - Date.now()) / 1000))
         partes = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
       }
-      $('ed-contador').querySelectorAll('b').forEach(function (b, i) { b.textContent = String(partes[i]).padStart(2, '0') })
+      ed('contador').querySelectorAll('b').forEach(function (b, i) { b.textContent = String(partes[i]).padStart(2, '0') })
     }
     setInterval(contar, 1000); contar()
 
@@ -408,15 +423,13 @@
         b.querySelector('span').style.background = muestraDe(b.dataset.tipo, c1, c2)
       })
       $('ed-tipo-nombre').textContent = TIPOS[tipo]
-      $('ed-color2').style.visibility = tipo === 'solido' ? 'hidden' : ''
+      ed('color2').style.visibility = tipo === 'solido' ? 'hidden' : ''
       document.querySelectorAll('.ed-paleta').forEach(function (p) {
         p.classList.toggle('activa', p.dataset.c1 === c1 && p.dataset.c2 === c2)
       })
     }
-    campo('color_fondo').addEventListener('input', pintarColores)
-    campo('color_fondo2').addEventListener('input', pintarColores)
-    campo('fondo_puntos').addEventListener('change', pintarColores)
-    campo('fondo_marco').addEventListener('change', pintarColores)
+    ;['color_fondo', 'color_fondo2'].forEach(function (n) { campo(n).addEventListener('input', pintarColores) })
+    ;['fondo_puntos', 'fondo_marco'].forEach(function (n) { campo(n).addEventListener('change', pintarColores) })
     document.querySelectorAll('.ed-tipo').forEach(function (b) {
       b.addEventListener('click', function () { campo('fondo_tipo').value = b.dataset.tipo; pintarColores() })
     })
@@ -426,39 +439,18 @@
       })
     })
 
-    // ---------- Imagen ----------
-    var img = $('vp-imagen'), entrada = $('ed-imagen-input'), quitar = $('ed-imagen-quitar')
-    function elegirImagen() { entrada.click() }
-    $('ed-imagen-cambiar').addEventListener('click', elegirImagen)
-
-    // ---------- Acomodo: la imagen y el adorno se arrastran ----------
-    // Todo se guarda relativo al ancho del panel de color (como lo dibuja el
-    // sitio), así queda igual en el computador y en el celular.
-    var visual = vp.querySelector('.vp-visual')
-    function num(n, d) { var v = parseFloat(campo(n).value); return isNaN(v) ? d : v }
-    function pintarAcomodo() {
-      vp.style.setProperty('--vp-img-x', num('imagen_x', 0))
-      vp.style.setProperty('--vp-img-y', num('imagen_y', 0))
-      vp.style.setProperty('--vp-img-s', num('imagen_escala', 1))
-      vp.style.setProperty('--vp-ad-x', num('adorno_x', 8))
-      vp.style.setProperty('--vp-ad-y', num('adorno_y', 6))
-      vp.style.setProperty('--vp-ad-t', num('adorno_tam', 12))
-      $('ed-imagen-tam').value = num('imagen_escala', 1)
-      $('ed-adorno-tam').value = num('adorno_tam', 12)
-    }
+    // ---------- Arrastrar (imagen y stickers) ----------
+    // getBoundingClientRect da el tamaño en pantalla (ya achicado), así que
+    // mover el mouse un 10% del panel lo corre un 10%.
     function limitar(v, a, b) { return Math.max(a, Math.min(b, v)) }
     function redondear(v) { return Math.round(v * 10) / 10 }
-
-    // El lienzo se ve achicado, pero getBoundingClientRect ya da el tamaño en
-    // pantalla, así que mover el mouse un 10% del panel lo corre un 10%.
-    function arrastrable(el, alMover) {
+    function arrastrable(el, alEmpezar, alMover, alSoltar) {
       var inicio = null
       el.addEventListener('pointerdown', function (e) {
-        if (e.button !== 0) return
-        e.preventDefault()
+        if (e.button !== 0 || el.isContentEditable) return
+        e.preventDefault(); e.stopPropagation()
         var caja = visual.getBoundingClientRect()
-        inicio = { x: e.clientX, y: e.clientY, ancho: caja.width, alto: caja.height, movio: false,
-                   ix: num('imagen_x', 0), iy: num('imagen_y', 0), ax: num('adorno_x', 8), ay: num('adorno_y', 6) }
+        inicio = { x: e.clientX, y: e.clientY, ancho: caja.width, alto: caja.height, movio: false, datos: alEmpezar() }
         el.setPointerCapture(e.pointerId)
       })
       el.addEventListener('pointermove', function (e) {
@@ -468,26 +460,38 @@
         inicio.movio = true
         el.classList.add('arrastrando')
         alMover(inicio, dx, dy)
-        pintarAcomodo()
       })
       function soltar() {
         if (!inicio) return
         el.classList.remove('arrastrando')
-        el.dataset.recienMovido = inicio.movio ? '1' : ''
+        var movio = inicio.movio
         inicio = null
+        if (alSoltar) alSoltar(movio)
       }
       el.addEventListener('pointerup', soltar)
       el.addEventListener('pointercancel', soltar)
     }
-    // Imagen: corrimiento en % del ancho del panel (cqw en el sitio).
-    arrastrable(img, function (i, dx, dy) {
-      campo('imagen_x').value = redondear(limitar(i.ix + dx / i.ancho * 100, -60, 60))
-      campo('imagen_y').value = redondear(limitar(i.iy + dy / i.ancho * 100, -60, 60))
+
+    // ---------- Imagen ----------
+    var img = $('vp-imagen'), entrada = $('ed-imagen-input'), quitar = $('ed-imagen-quitar')
+    function num(n, d) { var v = parseFloat(campo(n).value); return isNaN(v) ? d : v }
+    function pintarImagen() {
+      vp.style.setProperty('--vp-img-x', num('imagen_x', 0))
+      vp.style.setProperty('--vp-img-y', num('imagen_y', 0))
+      vp.style.setProperty('--vp-img-s', num('imagen_escala', 1))
+      $('ed-imagen-tam').value = num('imagen_escala', 1)
+    }
+    arrastrable(img, function () { return { x: num('imagen_x', 0), y: num('imagen_y', 0) } }, function (i, dx, dy) {
+      // corrimiento en % del ANCHO del panel (cqw en el sitio)
+      campo('imagen_x').value = redondear(limitar(i.datos.x + dx / i.ancho * 100, -60, 60))
+      campo('imagen_y').value = redondear(limitar(i.datos.y + dy / i.ancho * 100, -60, 60))
+      pintarImagen()
     })
-    $('ed-imagen-tam').addEventListener('input', function () { campo('imagen_escala').value = this.value; pintarAcomodo() })
+    $('ed-imagen-tam').addEventListener('input', function () { campo('imagen_escala').value = this.value; pintarImagen() })
     $('ed-imagen-centrar').addEventListener('click', function () {
-      campo('imagen_x').value = 0; campo('imagen_y').value = 0; campo('imagen_escala').value = 1; pintarAcomodo()
+      campo('imagen_x').value = 0; campo('imagen_y').value = 0; campo('imagen_escala').value = 1; pintarImagen()
     })
+    $('ed-imagen-cambiar').addEventListener('click', function () { entrada.click() })
     entrada.addEventListener('change', function () {
       var f = entrada.files && entrada.files[0]
       if (!f) return
@@ -496,36 +500,140 @@
       r.onload = function () { img.src = r.result }
       r.readAsDataURL(f)
     })
-    $('ed-imagen-bloques').addEventListener('click', function () {
-      entrada.value = ''; quitar.checked = true; img.src = img.dataset.defecto
-    })
+    function usarBloques() { entrada.value = ''; quitar.checked = true; img.src = img.dataset.defecto }
+    $('ed-imagen-bloques').addEventListener('click', usarBloques)
     img.addEventListener('load', ajustar)
 
-    // ---------- Adorno ----------
-    var emojis = $('ed-emojis'), adornoBtn = $('ed-adorno-btn')
-    function pintarAdorno() { adornoBtn.textContent = campo('adorno').value }
-    // Adorno: posición en % del panel. Arrastrarlo lo mueve; un clic sin mover abre los emojis.
-    arrastrable(adornoBtn, function (i, dx, dy) {
-      campo('adorno_x').value = redondear(limitar(i.ax + dx / i.ancho * 100, 0, 92))
-      campo('adorno_y').value = redondear(limitar(i.ay + dy / i.alto * 100, 0, 92))
-    })
-    $('ed-adorno-tam').addEventListener('input', function () { campo('adorno_tam').value = this.value; pintarAcomodo() })
-    $('ed-adorno-tam').addEventListener('click', function (e) { e.stopPropagation() })
-    adornoBtn.addEventListener('click', function (e) {
-      e.stopPropagation()
-      if (adornoBtn.dataset.recienMovido) { adornoBtn.dataset.recienMovido = ''; return }
-      var r = adornoBtn.getBoundingClientRect(), base = emojis.parentElement.getBoundingClientRect()
-      emojis.style.left = (r.left - base.left) + 'px'
+    // ---------- Stickers ----------
+    var MAX = {{ max_stickers }}
+    var capa = ed('stickers'), barra = ed('barra'), emojis = ed('emojis')
+    var stickers = []
+    try { stickers = JSON.parse(campo('stickers').value || '[]') } catch (e) { stickers = [] }
+    var elegido = -1, emojiPara = null
+
+    function guardarStickers() { campo('stickers').value = JSON.stringify(stickers) }
+    function pintarStickers() {
+      capa.innerHTML = ''
+      stickers.forEach(function (s, i) {
+        var el = document.createElement('span')
+        el.className = 'vp-sticker vp-sticker-' + s.tipo + (i === elegido ? ' elegido' : '')
+        el.textContent = s.valor
+        el.style.setProperty('--x', s.x); el.style.setProperty('--y', s.y)
+        el.style.setProperty('--tam', s.tam); el.style.setProperty('--giro', s.giro || 0)
+        el.title = s.tipo === 'texto' ? 'Arrástralo · doble clic para cambiar el texto' : 'Arrástralo · clic para más opciones'
+        arrastrable(el, function () { return { x: s.x, y: s.y } }, function (inf, dx, dy) {
+          s.x = redondear(limitar(inf.datos.x + dx / inf.ancho * 100, 0, 100))
+          s.y = redondear(limitar(inf.datos.y + dy / inf.alto * 100, 0, 100))
+          el.style.setProperty('--x', s.x); el.style.setProperty('--y', s.y)
+          ubicarBarra()
+        }, function () { elegir(i); guardarStickers() })
+        el.addEventListener('dblclick', function () { if (s.tipo === 'texto') escribir(i) })
+        capa.appendChild(el)
+      })
+      guardarStickers()
+      ubicarBarra()
+    }
+    function elegir(i) {
+      elegido = i
+      capa.querySelectorAll('.vp-sticker').forEach(function (el, j) { el.classList.toggle('elegido', j === i) })
+      var s = stickers[i]
+      barra.hidden = !s
+      if (s) {
+        barra.querySelector('[data-hacer=emoji]').hidden = s.tipo !== 'emoji'
+        barra.querySelector('[data-hacer=escribir]').hidden = s.tipo !== 'texto'
+        barra.querySelector('[data-ajuste=tam]').value = s.tam
+        barra.querySelector('[data-ajuste=giro]').value = s.giro || 0
+      }
+      ubicarBarra()
+    }
+    function ubicarBarra() {
+      if (!barra || barra.hidden || elegido < 0) return
+      var el = capa.children[elegido]
+      if (!el) { barra.hidden = true; return }
+      var r = el.getBoundingClientRect(), base = lienzo.getBoundingClientRect()
+      var izq = r.left + r.width / 2 - base.left - barra.offsetWidth / 2
+      barra.style.left = Math.max(8, Math.min(base.width - barra.offsetWidth - 8, izq)) + 'px'
+      barra.style.top = Math.max(8, r.top - base.top - barra.offsetHeight - 12) + 'px'
+    }
+    function agregar(s) {
+      if (stickers.length >= MAX) { alert('Ya hay ' + MAX + ' stickers: borra alguno para agregar otro.'); return }
+      stickers.push(s); pintarStickers(); elegir(stickers.length - 1)
+    }
+    function escribir(i) {
+      var el = capa.children[i], s = stickers[i]
+      if (!el || s.tipo !== 'texto') return
+      el.contentEditable = 'true'; el.focus()
+      document.getSelection().selectAllChildren(el)
+      function terminar() {
+        el.contentEditable = 'false'
+        s.valor = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 30) || s.valor
+        el.textContent = s.valor
+        guardarStickers()
+        el.removeEventListener('blur', terminar)
+      }
+      el.addEventListener('blur', terminar)
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur() } })
+      el.addEventListener('paste', pegarSoloTexto)
+    }
+    function abrirEmojis(cerca, alElegir) {
+      emojiPara = alElegir
+      var r = cerca.getBoundingClientRect(), base = lienzo.getBoundingClientRect()
+      emojis.hidden = false
+      emojis.style.left = Math.max(8, Math.min(base.width - emojis.offsetWidth - 8, r.left - base.left)) + 'px'
       emojis.style.top = (r.bottom - base.top + 8) + 'px'
-      emojis.hidden = !emojis.hidden
-    })
+    }
     emojis.addEventListener('click', function (e) {
+      e.stopPropagation()
       var b = e.target.closest('[data-emoji]')
-      if (!b) return
-      campo('adorno').value = b.dataset.emoji
-      pintarAdorno(); emojis.hidden = true
+      if (!b || !emojiPara) return
+      emojiPara(b.dataset.emoji); emojis.hidden = true
     })
-    document.addEventListener('click', function (e) { if (!emojis.contains(e.target)) emojis.hidden = true })
+    $('ed-agregar-emoji').addEventListener('click', function (e) {
+      e.stopPropagation()
+      abrirEmojis(this, function (emoji) {
+        agregar({ tipo: 'emoji', valor: emoji, x: 50, y: 30, tam: 12, giro: 0 })
+      })
+    })
+    $('ed-agregar-texto').addEventListener('click', function (e) {
+      e.stopPropagation()
+      agregar({ tipo: 'texto', valor: campo('oferta').value || 'NUEVO', x: 50, y: 50, tam: 5, giro: -3 })
+      escribir(stickers.length - 1)
+    })
+    barra.addEventListener('pointerdown', function (e) { e.stopPropagation() })
+    barra.addEventListener('click', function (e) {
+      e.stopPropagation()
+      var b = e.target.closest('[data-hacer]'), s = stickers[elegido]
+      if (!b || !s) return
+      var hacer = b.dataset.hacer
+      if (hacer === 'emoji') abrirEmojis(b, function (emoji) { s.valor = emoji; pintarStickers(); elegir(elegido) })
+      if (hacer === 'escribir') escribir(elegido)
+      if (hacer === 'duplicar') agregar(Object.assign({}, s, { x: limitar(s.x + 8, 0, 100), y: limitar(s.y + 8, 0, 100) }))
+      if (hacer === 'adelante') { stickers.push(stickers.splice(elegido, 1)[0]); pintarStickers(); elegir(stickers.length - 1) }
+      if (hacer === 'borrar') { stickers.splice(elegido, 1); elegido = -1; barra.hidden = true; pintarStickers() }
+    })
+    barra.querySelectorAll('[data-ajuste]').forEach(function (r) {
+      r.addEventListener('input', function () {
+        var s = stickers[elegido]
+        if (!s) return
+        s[r.dataset.ajuste] = parseFloat(r.value)
+        var el = capa.children[elegido]
+        el.style.setProperty('--' + r.dataset.ajuste, r.value)
+        guardarStickers(); ubicarBarra()
+      })
+    })
+    // Clic en cualquier otra parte: se suelta el sticker y se cierran los emojis.
+    document.addEventListener('pointerdown', function (e) {
+      if (!form.isConnected) return
+      if (!emojis.contains(e.target)) emojis.hidden = true
+      if (!barra.contains(e.target) && !capa.contains(e.target)) { elegido = -1; barra.hidden = true; elegir(-1) }
+    })
+    document.addEventListener('keydown', function (e) {
+      if (!form.isConnected || elegido < 0 || document.activeElement.isContentEditable ||
+          /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault(); stickers.splice(elegido, 1); elegido = -1; barra.hidden = true; pintarStickers()
+      }
+    })
 
     // ---------- Adónde lleva el botón ----------
     var destino = $('ed-destino-select'), otro = $('ed-destino-otro')
@@ -540,29 +648,36 @@
       else { otro.hidden = true; campo('boton_url').value = destino.value }
     })
 
-    // ---------- Plantillas ----------
+    // ---------- Plantillas: dejan TODO como viene la plantilla ----------
     var plantillas = JSON.parse($('promo-plantillas').textContent)
     var selector = $('ed-plantilla')
     function aplicar(p) {
-      ['adorno', 'etiqueta', 'oferta', 'titulo', 'condiciones', 'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2']
+      ;['etiqueta', 'oferta', 'titulo', 'condiciones', 'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2']
         .forEach(function (n) { campo(n).value = p[n] || '' })
-      if (!campo('texto_no').value) campo('texto_no').value = 'No, gracias'
+      campo('texto_no').value = 'No, gracias'
+      campo('cupon').value = ''
+      campo('mostrar_contador').value = 'False'
+      campo('fondo_tipo').value = p.fondo_tipo || 'diagonal'
+      campo('fondo_puntos').checked = true
+      campo('fondo_marco').checked = true
+      campo('imagen_x').value = 0; campo('imagen_y').value = 0; campo('imagen_escala').value = 1
+      usarBloques()
       if (!campo('nombre').value) campo('nombre').value = p.nombre + ' ' + new Date().getFullYear()
       campo('plantilla').value = p.clave
       editables.forEach(function (el) { el.textContent = campo(el.dataset.campo).value })
-      quill.setContents([]); quill.clipboard.dangerouslyPasteHTML(p.html)
-      document.querySelectorAll('[data-alternar]').forEach(function (sw) {
-        sw.checked = encendido(sw.dataset.alternar); mostrarBloque(sw.dataset.alternar, sw.checked)
-      })
-      pintarColores(); pintarAdorno(); pintarDestino(); sello()
+      stickers = JSON.parse(JSON.stringify(p.stickers || []))
+      elegido = -1; barra.hidden = true; guardado = {}
+      // El texto largo: si el editor todavía está cargando, se deja en el campo y lo toma al arrancar.
+      campo('contenido_html').value = p.html
+      if (quill) { quill.setContents([]); quill.clipboard.dangerouslyPasteHTML(p.html) }
+      pintarStickers(); pintarBloques(); pintarColores(); pintarImagen(); pintarDestino()
     }
     selector.addEventListener('change', function () {
       var p = plantillas.find(function (x) { return x.clave === selector.value })
       selector.value = ''
       if (!p) return
-      var hayAlgo = campo('titulo').value
-      if (!hayAlgo) return aplicar(p)
-      var pregunta = '¿Cargar la plantilla «' + p.nombre + '»? Reemplaza los textos y los colores.'
+      if (!campo('titulo').value) return aplicar(p)
+      var pregunta = '¿Cargar la plantilla «' + p.nombre + '»? Deja todo como viene en la plantilla: textos, colores, imagen y stickers.'
       if (window.pnlConfirmar) window.pnlConfirmar(pregunta, function () { aplicar(p) }, { textoOk: 'Sí, cargarla' })
       else if (confirm(pregunta)) aplicar(p)
     })
@@ -586,7 +701,7 @@
       ajustar()
     }
 
-    pintarColores(); pintarAdorno(); pintarDestino(); pintarAcomodo(); sello()
+    pintarStickers(); pintarBloques(); pintarColores(); pintarImagen(); pintarDestino()
     if (window.Quill) iniciarQuill()
     else {
       var s = document.createElement('script')

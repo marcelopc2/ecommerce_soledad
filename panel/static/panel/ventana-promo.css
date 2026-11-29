@@ -16,10 +16,9 @@
 
 .vp-caja {
   --vp-fondo: #590599; --vp-fondo2: #2f0053; --vp-acento: #ffcb00;
-  /* Acomodo de la imagen y el adorno (se arrastran en el editor del panel).
+  /* Acomodo de la imagen (se arrastra en el editor del panel).
      Medidas relativas al ancho del panel de color (cqw), iguales en computador y celular. */
   --vp-img-x: 0; --vp-img-y: 0; --vp-img-s: 1;
-  --vp-ad-x: 8; --vp-ad-y: 6; --vp-ad-t: 12;
   --vp-bg: linear-gradient(150deg, var(--vp-fondo), var(--vp-fondo2));
   --vp-puntos:
     radial-gradient(circle at 18% 22%, rgba(255, 255, 255, .22) 0 2px, transparent 3px) 0 0 / 46px 46px,
@@ -71,17 +70,19 @@
   filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .35));
   animation: vp-flota 5s ease-in-out infinite;
 }
-.vp-adorno {
+/* Stickers: emojis y textos sobre el panel de color, cada uno con su lugar
+   (x, y = su centro, en %), tamaño (% del ancho del panel) y giro. */
+.vp-sticker {
   position: absolute; z-index: 2;
-  left: calc(var(--vp-ad-x) * 1%); top: calc(var(--vp-ad-y) * 1%);
-  font-size: calc(var(--vp-ad-t) * 1cqw); line-height: 1; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
-  transform: rotate(-10deg);
+  left: calc(var(--x) * 1%); top: calc(var(--y) * 1%);
+  translate: -50% -50%; rotate: calc(var(--giro, 0) * 1deg);
+  line-height: 1; white-space: nowrap;
 }
-.vp-sello {
-  position: absolute; z-index: 2; bottom: 30px; left: 50%; transform: translateX(-50%) rotate(-3deg);
+.vp-sticker-emoji { font-size: calc(var(--tam) * 1cqw); filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3)); }
+.vp-sticker-texto {   /* como un sello: blanco, con el color de la promoción */
+  font: 900 calc(var(--tam) * 1cqw) 'Plus Jakarta Sans', sans-serif; letter-spacing: .01em;
   background: #fff; color: var(--vp-fondo);
-  font: 900 22px 'Plus Jakarta Sans', sans-serif; letter-spacing: .01em; white-space: nowrap;
-  padding: 10px 22px; border-radius: 12px; box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
+  padding: .45em 1em; border-radius: .55em; box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
 }
 
 /* ---- Lado del texto ---- */
@@ -145,7 +146,6 @@
   .vp-caja { grid-template-columns: 1fr; max-width: 440px; }
   .vp-visual { min-height: 190px; }
   .vp-imagen { width: 46%; max-height: 160px; }
-  .vp-sello { font-size: 17px; bottom: 18px; padding: 7px 16px; }
   .vp-contenido { padding: 24px 22px 22px; }
   .vp-oferta { font-size: 44px; }
   .vp-titulo { font-size: 21px; }

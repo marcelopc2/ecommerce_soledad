@@ -160,18 +160,17 @@ class AcomodoYFondoTests(TestCase):
     def test_guarda_el_acomodo_y_el_fondo_dentro_de_limites(self):
         self.client.post(reverse('panel:promo_nueva'), {
             'nombre': 'X', 'titulo': 'T', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d', 'frecuencia': 'dia',
-            'imagen_x': '12.5', 'imagen_y': '999', 'imagen_escala': '1.4', 'adorno_x': '50', 'adorno_y': '-5',
-            'adorno_tam': '20', 'fondo_tipo': 'solido', 'fondo_puntos': '', 'fondo_marco': 'on'})
+            'imagen_x': '12.5', 'imagen_y': '999', 'imagen_escala': '1.4',
+            'fondo_tipo': 'solido', 'fondo_puntos': '', 'fondo_marco': 'on'})
         v = VentanaPromo.objects.get()
         self.assertEqual((v.imagen_x, v.imagen_y, v.imagen_escala), (12.5, 60, 1.4))
-        self.assertEqual((v.adorno_x, v.adorno_y, v.adorno_tam), (50, 0, 20))
         self.assertEqual(v.fondo_tipo, 'solido')
         self.assertFalse(v.fondo_puntos)
         self.assertTrue(v.fondo_marco)
         v.activa = True
         v.save()
         r = self.client.get('/api/catalog/ventana/').json()
-        self.assertEqual((r['fondo_tipo'], r['imagen_y'], r['adorno_tam']), ('solido', 60, 20))
+        self.assertEqual((r['fondo_tipo'], r['imagen_y']), ('solido', 60))
 
     def test_un_tipo_de_fondo_raro_no_se_guarda(self):
         r = self.client.post(reverse('panel:promo_nueva'), {
@@ -184,3 +183,48 @@ class AcomodoYFondoTests(TestCase):
         self.client.post(reverse('panel:promo_nueva'), {
             'nombre': 'X', 'titulo': 'T', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d', 'frecuencia': 'dia'})
         self.assertEqual(VentanaPromo.objects.get().fondo_tipo, 'diagonal')
+
+
+class StickersTests(TestCase):
+    """Emojis y textos sobre el panel de color: se mueven, agrandan, giran y se agregan."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user(username='s@ib.cl', email='s@ib.cl', is_staff=True))
+
+    def _guardar(self, stickers):
+        import json
+        self.client.post(reverse('panel:promo_nueva'), {
+            'nombre': 'X', 'titulo': 'T', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d',
+            'frecuencia': 'dia', 'stickers': json.dumps(stickers)})
+        return VentanaPromo.objects.get()
+
+    def test_guarda_varios_y_los_deja_dentro_del_panel(self):
+        v = self._guardar([
+            {'tipo': 'emoji', 'valor': '🎄', 'x': 15, 'y': 12, 'tam': 13, 'giro': -10},
+            {'tipo': 'texto', 'valor': '20% OFF', 'x': 150, 'y': -4, 'tam': 99, 'giro': 400},
+        ])
+        self.assertEqual(len(v.stickers), 2)
+        self.assertEqual(v.stickers[1], {'tipo': 'texto', 'valor': '20% OFF', 'x': 100, 'y': 0, 'tam': 40, 'giro': 180})
+
+    def test_descarta_lo_que_no_es_un_sticker(self):
+        v = self._guardar([{'tipo': 'script', 'valor': 'x'}, {'tipo': 'emoji', 'valor': ''}, 'hola',
+                           {'tipo': 'texto', 'valor': 'Un texto demasiado largo para un sello de oferta'}])
+        self.assertEqual(len(v.stickers), 1)
+        self.assertEqual(len(v.stickers[0]['valor']), 30)
+
+    def test_tope_de_stickers(self):
+        from panel.promos import MAX_STICKERS
+        v = self._guardar([{'tipo': 'emoji', 'valor': '⭐', 'x': 1, 'y': 1, 'tam': 5}] * (MAX_STICKERS + 5))
+        self.assertEqual(len(v.stickers), MAX_STICKERS)
+
+    def test_la_api_los_entrega(self):
+        v = self._guardar([{'tipo': 'emoji', 'valor': '🎃', 'x': 50, 'y': 50, 'tam': 10, 'giro': 0}])
+        v.activa = True
+        v.save()
+        self.assertEqual(self.client.get('/api/catalog/ventana/').json()['stickers'][0]['valor'], '🎃')
+
+    def test_cada_plantilla_trae_sus_stickers(self):
+        from catalog.plantillas_promo import PLANTILLAS
+        for p in PLANTILLAS:
+            self.assertTrue(p['stickers'], p['clave'])
+            self.assertNotIn('adorno', p)
