@@ -72,7 +72,7 @@
   <i class="bi bi-info-circle"></i>
   ¿Se perdió avance al traspasar la cuenta? Usa los botones de cada modelo. «Hasta aquí» marca como
   terminado ese modelo y todos los anteriores; «Desbloquear» lo abre ya, sin esperar su fecha ni que
-  termine el anterior. Al alumno no le llega ningún correo. Si su acceso vence, lo desbloqueado se
+  termine el anterior. Al alumno no le llega ningún correo, salvo que aprietes «Avisar por correo» en un modelo abierto. Si su acceso vence, lo desbloqueado se
   cierra igual que el resto.
 </p>
 
@@ -130,6 +130,15 @@
                 {% include 'panel/partials/avance_boton.html' with accion='desbloquear' texto='Desbloquear' estilo='btn-brand' aviso='¿Desbloquear este modelo ya, sin esperar su fecha?' %}
               {% elif c.pk in a_mano %}
                 {% include 'panel/partials/avance_boton.html' with accion='bloquear' texto='Volver a bloquear' estilo='btn-danger-soft' aviso='¿Volver a bloquear este modelo? Se abrirá cuando le toque según su calendario.' %}
+              {% endif %}
+              {% if t.unlocked %}
+                {% with enviado=t.avisado_en %}
+                  {% if enviado %}
+                    <div class="nota w-100"><i class="bi bi-envelope-check"></i> Avisado por correo el {{ enviado|date:'d-m-Y' }}</div>
+                  {% else %}
+                    {% include 'panel/partials/avance_boton.html' with accion='avisar' texto='Avisar por correo' estilo='btn-ghost' aviso='¿Mandarle el correo «Se desbloqueó un modelo nuevo»? Le llega a su correo ahora mismo' %}
+                  {% endif %}
+                {% endwith %}
               {% endif %}
             {% endif %}
           </div>

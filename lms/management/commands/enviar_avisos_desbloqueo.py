@@ -103,7 +103,9 @@ class Command(BaseCommand):
                     continue   # otra ejecución se adelantó
 
                 try:
-                    send_course_unlocked_email(m, curso, numero)
+                    if send_course_unlocked_email(m, curso, numero):
+                        UnlockNotice.objects.filter(membership=m, course=curso).update(
+                            correo_enviado_en=timezone.now())
                     enviados += 1
                     self.stdout.write(f'  {m.user.email} -> "{curso.title}"')
                 except Exception:

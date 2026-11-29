@@ -684,6 +684,25 @@ def desbloquear_a_mano(membership, cursos):
     dar_por_avisado(membership)
 
 
+def avisar_desbloqueo_a_mano(membership, curso):
+    """Le manda al alumno el correo «se desbloqueó un modelo nuevo» de ESTE
+    curso, porque alguien del equipo lo pidió desde el panel (nunca solo).
+
+    Pasa por el mismo freno que todos los correos: con los correos a clientes en
+    pausa, o si la persona se dio de baja de los avisos del Aula, no sale.
+    Devuelve True si salió."""
+    from .models import UnlockNotice
+    numero = next((i for i, a in enumerate(get_course_access(membership), start=1)
+                   if a['course'].pk == curso.pk), None)
+    if numero is None:
+        return False
+    if not send_course_unlocked_email(membership, curso, numero):
+        return False
+    UnlockNotice.objects.update_or_create(
+        membership=membership, course=curso, defaults={'correo_enviado_en': timezone.now()})
+    return True
+
+
 def volver_a_bloquear(membership, curso):
     """Deshace un desbloqueo a mano: el curso vuelve a seguir el calendario."""
     membership.desbloqueados_a_mano.remove(curso)
@@ -951,7 +970,8 @@ def send_course_unlocked_email(membership, course, numero):
     alumno = membership.student_name or ''
     saludo = (f'Hola {_nombre_para_saludo(membership.user, membership)}, esta semana '
               f'{alumno or "tu hijo/a"} puede construir un modelo nuevo:')
-    enviar_email(
+    # Devuelve el mensaje, o None si no salió (freno, pausa o se dio de baja).
+    return enviar_email(
         'curso_desbloqueado',
         asunto='¡Se desbloqueó un modelo nuevo! · Ingenio Blocks',
         destinatarios=[membership.user.email],

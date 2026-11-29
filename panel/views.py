@@ -3187,6 +3187,12 @@ def membership_aula(request, pk):
     tarjetas = get_sequence_access(m)
     en_curso = next((a for a in acceso if a['unlocked'] and not a['completed']), None)
     proximo = next((a for a in acceso if not a['unlocked']), None)
+    # Cuándo se le mandó DE VERDAD el correo de cada modelo, para no repetirlo.
+    avisados = dict(m.unlock_notices.filter(correo_enviado_en__isnull=False)
+                    .values_list('course_id', 'correo_enviado_en'))
+    for t in tarjetas:
+        if t['type'] == 'course':
+            t['avisado_en'] = avisados.get(t['course'].pk)
     return render(request, 'panel/membership_aula.html', {
         'm': m,
         'tarjetas': tarjetas,
@@ -3199,6 +3205,7 @@ def membership_aula(request, pk):
         'ocultos': len(acceso) - sum(1 for t in tarjetas if t['type'] == 'course'),
         'cursos': [a['course'] for a in acceso],
         'a_mano': set(m.desbloqueados_a_mano.values_list('id', flat=True)),
+
         'hoy': timezone.localdate(),
         'section': 'memberships',
     })
@@ -3210,18 +3217,30 @@ def membership_avance(request, pk):
     """Corrige a mano el avance de un alumno (p. ej. lo que se perdió al traspasar
     su cuenta desde WordPress). No le llega ningún correo: ver dar_por_avisado."""
     from lms.services import (
-        desbloquear_a_mano, get_course_access, marcar_terminados_a_mano, quitar_avance, volver_a_bloquear,
+        avisar_desbloqueo_a_mano, desbloquear_a_mano, get_course_access, marcar_terminados_a_mano,
+        quitar_avance, volver_a_bloquear,
     )
     m = get_object_or_404(Membership.objects.select_related('user'), pk=pk)
     acceso = get_course_access(m)
     cursos = [a['course'] for a in acceso]
     curso = next((c for c in cursos if str(c.pk) == request.POST.get('curso')), None)
     accion = request.POST.get('accion')
-    if curso is None or accion not in ('terminar', 'hasta', 'quitar', 'desbloquear', 'desbloquear_hasta', 'bloquear'):
+    if curso is None or accion not in ('terminar', 'hasta', 'quitar', 'desbloquear', 'desbloquear_hasta',
+                                       'bloquear', 'avisar'):
         messages.error(request, 'Ese modelo no está en el Aula de este alumno.')
         return redirect('panel:membership_aula', pk=m.pk)
 
-    if accion == 'quitar':
+    if accion == 'avisar':
+        # El ÚNICO correo que sale de esta pantalla, y solo con este botón.
+        estado = next(a for a in acceso if a['course'].pk == curso.pk)
+        if not estado['unlocked'] or estado['completed']:
+            messages.error(request, f'«{curso.title}» no está abierto para avanzar: no tiene sentido avisarle.')
+        elif avisar_desbloqueo_a_mano(m, curso):
+            messages.success(request, f'Listo: a {m.user.email} le llegó el aviso de «{curso.title}».')
+        else:
+            messages.error(request, f'El correo no salió: los correos a clientes están en pausa, o '
+                                    f'{m.user.email} se dio de baja de los avisos del Aula.')
+    elif accion == 'quitar':
         quitar_avance(m, curso)
         messages.success(request, f'Se quitó el avance de «{curso.title}».')
     elif accion == 'bloquear':

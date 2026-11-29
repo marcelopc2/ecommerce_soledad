@@ -138,3 +138,45 @@ class AvanceManualTests(VistaAulaTests):
         self.assertFalse(mark_lesson_completed(self.m, self.cursos[3].lessons.first()))
         self._post(self.cursos[3], 'desbloquear')
         self.assertTrue(mark_lesson_completed(self.m, self.cursos[3].lessons.first()))
+
+
+from django.core import mail
+from django.test import override_settings
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', ENVIAR_CORREOS=True)
+class AvisarPorCorreoTests(VistaAulaTests):
+    """El botón «Avisar por correo» de la ficha: el único correo que sale de
+    esa pantalla, y solo si alguien lo aprieta."""
+
+    def _post(self, curso, accion):
+        return self.client.post(reverse('panel:membership_avance', args=[self.m.pk]),
+                                {'curso': curso.pk, 'accion': accion})
+
+    def test_desbloquear_a_mano_no_manda_nada(self):
+        self._post(self.cursos[3], 'desbloquear')
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_avisar_manda_uno_y_queda_anotado(self):
+        self._post(self.cursos[3], 'desbloquear')
+        self._post(self.cursos[3], 'avisar')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['a@b.cl'])
+        self.assertIn('Modelo 4', mail.outbox[0].body)
+        r = self.client.get(reverse('panel:membership_aula', args=[self.m.pk]))
+        self.assertContains(r, 'Avisado por correo el')
+
+    def test_no_avisa_de_un_modelo_cerrado(self):
+        self._post(self.cursos[3], 'avisar')     # sigue bloqueado
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_el_aviso_diario_no_lo_repite(self):
+        from django.core.management import call_command
+        self._post(self.cursos[1], 'avisar')
+        call_command('enviar_avisos_desbloqueo', stdout=open(__import__('os').devnull, 'w'))
+        self.assertEqual(len([c for c in mail.outbox if 'Modelo 2' in c.body]), 1)
+
+    @override_settings(ENVIAR_CORREOS=False)
+    def test_con_el_freno_no_sale(self):
+        self._post(self.cursos[1], 'avisar')
+        self.assertEqual(len(mail.outbox), 0)

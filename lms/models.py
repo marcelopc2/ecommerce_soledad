@@ -461,6 +461,11 @@ class UnlockNotice(models.Model):
     membership = models.ForeignKey(Membership, related_name='unlock_notices', on_delete=models.CASCADE)
     course = models.ForeignKey(Course, related_name='unlock_notices', on_delete=models.CASCADE)
     sent_at = models.DateTimeField(default=timezone.now)
+    # Cuándo salió DE VERDAD el correo. `sent_at` no basta: dar_por_avisado
+    # también crea estos registros (para que no se avise algo que ya tenía) sin
+    # mandar nada. Con esto el panel puede decir «ya se le avisó el 29-11» y no
+    # se le manda dos veces por error. Los anteriores a este campo quedan vacíos.
+    correo_enviado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ('membership', 'course')
