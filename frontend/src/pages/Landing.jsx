@@ -11,6 +11,7 @@ import {
   IconInstagram, IconFacebook, IconYoutube,
 } from '../components/LandingSections'
 import './landing.css'
+import VentanaPromo from '../components/VentanaPromo'
 
 import logo from '../assets/landing/logo-ingenioblocks.svg'
 import heroNino from '../assets/landing/hero-nino.webp'
@@ -1381,6 +1382,7 @@ export default function Landing() {
       <Faq />
       <Contacto />
       <LandingFooter />
+      <VentanaPromo />
     </div>
   )
 }

@@ -1,0 +1,80 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}Ventana promocional{% endblock %}
+{% block crumb %}Portada{% endblock %}
+{% block heading %}Ventana promocional{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:promo_nueva' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i> Nueva ventana</a>
+{% endblock %}
+
+{% block content %}
+<div class="pnl-card mb-4"><div class="card-pad d-flex gap-3 align-items-center flex-wrap">
+  {% if la_que_se_ve %}
+    <span class="badge-soft green"><i class="bi bi-eye-fill"></i> Se está viendo</span>
+    <span>En la portada sale <strong>«{{ la_que_se_ve.nombre }}»</strong>{% if la_que_se_ve.hasta %}, hasta el {{ la_que_se_ve.hasta|date:'d-m-Y H:i' }}{% endif %}.</span>
+  {% else %}
+    <span class="badge-soft gray"><i class="bi bi-eye-slash"></i> Ninguna</span>
+    <span>Ahora no sale ninguna ventana al abrir la portada.</span>
+  {% endif %}
+  <span class="cell-sub ms-auto">Se muestra una a la vez: al prender una, las demás se apagan solas.</span>
+</div></div>
+
+<div class="pnl-card">
+  {% if ventanas %}
+  <div class="table-responsive">
+    <table class="table pnl-table">
+      <thead><tr><th>Ventana</th><th>Estado</th><th>Fechas</th><th>Se muestra</th><th class="text-end"></th></tr></thead>
+      <tbody>
+        {% for v in ventanas %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="promo-muestra" style="background:linear-gradient(135deg,{{ v.color_fondo }},{{ v.color_fondo2 }})">{{ v.adorno|default:'★' }}</span>
+              <div><strong>{{ v.nombre }}</strong><div class="cell-sub">{{ v.titulo }}</div></div>
+            </div>
+          </td>
+          <td class="text-nowrap">
+            {% if v.estado == 'visible' %}<span class="badge-soft green">Se está viendo</span>
+            {% elif v.estado == 'programada' %}<span class="badge-soft yellow">Programada</span>
+            {% elif v.estado == 'terminada' %}<span class="badge-soft gray">Ya terminó</span>
+            {% else %}<span class="badge-soft gray">Apagada</span>{% endif %}
+          </td>
+          <td class="cell-sub text-nowrap">
+            {% if v.desde or v.hasta %}{{ v.desde|date:'d-m-Y'|default:'ya' }} → {{ v.hasta|date:'d-m-Y'|default:'sin fin' }}{% else %}Sin fechas{% endif %}
+          </td>
+          <td class="cell-sub">{{ v.get_frecuencia_display }}</td>
+          <td class="text-end text-nowrap">
+            <form method="post" action="{% url 'panel:promo_prender' v.pk %}" class="d-inline"
+                  {% if not v.activa %}hx-confirm="¿Prender «{{ v.nombre }}»? Si hay otra prendida, se apaga."{% endif %}>
+              {% csrf_token %}
+              {% if v.activa %}
+                <button type="submit" class="btn btn-sm btn-ghost"><i class="bi bi-toggle-on me-1 text-success"></i>Apagar</button>
+              {% else %}
+                <button type="submit" class="btn btn-sm btn-ghost"><i class="bi bi-toggle-off me-1"></i>Prender</button>
+              {% endif %}
+            </form>
+            <a href="{% url 'panel:promo_edit' v.pk %}" class="btn btn-sm btn-ghost">Editar</a>
+            <form method="post" action="{% url 'panel:promo_eliminar' v.pk %}" class="d-inline"
+                  hx-confirm="¿Borrar «{{ v.nombre }}»? No se puede deshacer.">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Borrar" aria-label="Borrar"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="big">🎁</span>
+    <p>Todavía no hay ventanas. Crea la primera con una plantilla: Navidad, Fiestas Patrias, vuelta a clases…</p>
+    <a href="{% url 'panel:promo_nueva' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i> Nueva ventana</a>
+  </div>
+  {% endif %}
+</div>
+<style>
+  .promo-muestra { width:40px; height:40px; border-radius:11px; display:grid; place-items:center; color:#fff; font-size:19px; flex-shrink:0; }
+</style>
+{% endblock %}

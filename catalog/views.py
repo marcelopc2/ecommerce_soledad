@@ -229,3 +229,25 @@ class VitrinaModelosView(APIView):
                 'trailer': c.trailer_url,
             })
         return Response(datos)
+
+
+class VentanaPromoView(APIView):
+    """La ventana promocional que sale al abrir la portada, o {} si no hay.
+
+    `version` cambia con cada edición: el sitio la usa para volver a mostrarla a
+    quien ya la había cerrado, si se cambió algo."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        from .models import VentanaPromo
+        v = VentanaPromo.la_que_se_ve()
+        if not v:
+            return Response({})
+        return Response({
+            'id': v.pk, 'version': v.version, 'frecuencia': v.frecuencia,
+            'etiqueta': v.etiqueta, 'titulo': v.titulo, 'adorno': v.adorno,
+            'html': v.contenido_html,
+            'imagen': request.build_absolute_uri(v.imagen.url) if v.imagen else '',
+            'boton_texto': v.boton_texto, 'boton_url': v.boton_url,
+            'color_fondo': v.color_fondo, 'color_fondo2': v.color_fondo2, 'color_acento': v.color_acento,
+        })

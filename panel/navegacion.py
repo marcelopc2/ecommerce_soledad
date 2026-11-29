@@ -40,6 +40,7 @@ MENU = [
         ('cfg-faqs', 'Preguntas frecuentes', 'panel:cfg_faqs', False),
         ('cfg-club', 'Club', 'panel:cfg_club', False),
         ('cfg-concurso', 'Concurso', 'panel:cfg_concurso', False),
+        ('cfg-promos', 'Ventana promocional', 'panel:promos', False),
         ('cfg-videos', None, 'panel:cfg_videos', False),   # sin pestaña: se llega desde otra pantalla
     ]),
     ('correos', 'Correos', 'bi-envelope-paper-fill', [

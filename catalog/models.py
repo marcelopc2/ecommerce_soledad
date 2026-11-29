@@ -846,3 +846,91 @@ class MensajeContacto(models.Model):
 
     def __str__(self):
         return f'{self.email} · {self.creado:%d-%m-%Y}'
+
+
+class VentanaPromo(models.Model):
+    """La ventana que aparece al abrir la portada con una promoción de
+    temporada (Navidad, Fiestas Patrias, vuelta a clases...).
+
+    Puede haber varias guardadas, pero se muestra UNA a la vez: al prender una,
+    las demás se apagan solas (ver save). Con fechas, se prende y se apaga sola.
+    El contenido viene del editor del panel y se guarda ya limpio
+    (comunicaciones/html_correo.limpiar: solo formato, sin scripts).
+    """
+    UNA_VEZ_POR_VISITA = 'visita'
+    UNA_VEZ_AL_DIA = 'dia'
+    UNA_SOLA_VEZ = 'una_vez'
+    FRECUENCIAS = [
+        (UNA_VEZ_AL_DIA, 'Una vez al día'),
+        (UNA_VEZ_POR_VISITA, 'Cada vez que vuelve a entrar al sitio'),
+        (UNA_SOLA_VEZ, 'Una sola vez (si la cierra, no la vuelve a ver)'),
+    ]
+
+    nombre = models.CharField('Nombre interno', max_length=120,
+                              help_text='Para reconocerla en el panel. El cliente no lo ve.')
+    plantilla = models.CharField(max_length=30, blank=True)
+    activa = models.BooleanField('Mostrarla en la portada', default=False)
+    desde = models.DateTimeField('Desde', null=True, blank=True,
+                                 help_text='Vacío = desde ya.')
+    hasta = models.DateTimeField('Hasta', null=True, blank=True,
+                                 help_text='Vacío = hasta que la apagues. Pasada la fecha deja de salir sola.')
+    frecuencia = models.CharField('Cuántas veces la ve cada persona', max_length=10,
+                                  choices=FRECUENCIAS, default=UNA_VEZ_AL_DIA)
+
+    etiqueta = models.CharField('Etiqueta', max_length=40, blank=True,
+                                help_text='El texto chico de arriba. Ej. «Especial Navidad».')
+    titulo = models.CharField('Título', max_length=120)
+    contenido_html = models.TextField('Contenido', blank=True)
+    imagen = models.FileField(
+        'Imagen', upload_to='promos/', blank=True,
+        validators=[FileExtensionValidator(['jpg', 'jpeg', 'png', 'webp', 'gif'])],
+        help_text='Opcional. Va arriba, a lo ancho. Ideal 1200 × 600 px.')
+    boton_texto = models.CharField('Texto del botón', max_length=40, blank=True)
+    boton_url = models.CharField('Enlace del botón', max_length=300, blank=True,
+                                 help_text='Ej. /#kits para ir a los productos, o una dirección completa.')
+    color_fondo = models.CharField(max_length=7, default='#590599')
+    color_fondo2 = models.CharField(max_length=7, default='#2f0053')
+    color_acento = models.CharField(max_length=7, default='#ffcb00')
+    adorno = models.CharField('Adorno', max_length=8, blank=True,
+                              help_text='Un emoji que acompaña al título. Ej. 🎄')
+
+    # Sube con cada cambio: quien ya la cerró la vuelve a ver si se cambió.
+    version = models.PositiveIntegerField(default=1)
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-activa', '-actualizada']
+        verbose_name = 'ventana promocional'
+        verbose_name_plural = 'ventanas promocionales'
+
+    def __str__(self):
+        return self.nombre
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            self.version = (self.version or 0) + 1
+        super().save(*args, **kwargs)
+        if self.activa:
+            VentanaPromo.objects.exclude(pk=self.pk).filter(activa=True).update(activa=False)
+
+    @property
+    def estado(self):
+        """'apagada', 'programada' (prendida pero aún no llega su fecha),
+        'terminada' (pasó su fecha) o 'visible'."""
+        ahora = timezone.now()
+        if not self.activa:
+            return 'apagada'
+        if self.desde and self.desde > ahora:
+            return 'programada'
+        if self.hasta and self.hasta <= ahora:
+            return 'terminada'
+        return 'visible'
+
+    @classmethod
+    def la_que_se_ve(cls):
+        ahora = timezone.now()
+        return (cls.objects.filter(activa=True)
+                .filter(models.Q(desde__isnull=True) | models.Q(desde__lte=ahora))
+                .filter(models.Q(hasta__isnull=True) | models.Q(hasta__gt=ahora))
+                .first())

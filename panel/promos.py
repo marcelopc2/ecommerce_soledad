@@ -1,0 +1,117 @@
+"""Portada → Ventana promocional: la ventana que sale al abrir la página con
+una promoción de temporada (ver catalog.models.VentanaPromo)."""
+import re
+
+from django import forms
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from catalog.models import VentanaPromo
+from catalog.plantillas_promo import PLANTILLAS
+from comunicaciones import html_correo
+
+from .forms import BootstrapFormMixin
+from .views import staff_required
+
+COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+
+class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = VentanaPromo
+        fields = ['nombre', 'plantilla', 'etiqueta', 'titulo', 'contenido_html', 'imagen',
+                  'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2', 'color_acento', 'adorno',
+                  'activa', 'desde', 'hasta', 'frecuencia']
+        widgets = {
+            'plantilla': forms.HiddenInput(),
+            'contenido_html': forms.HiddenInput(),
+            'color_fondo': forms.TextInput(attrs={'type': 'color'}),
+            'color_fondo2': forms.TextInput(attrs={'type': 'color'}),
+            'color_acento': forms.TextInput(attrs={'type': 'color'}),
+            'desde': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+            'hasta': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+        }
+        labels = {'color_fondo': 'Fondo', 'color_fondo2': 'Fondo (degradado)', 'color_acento': 'Botón'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nombre in ('color_fondo', 'color_fondo2', 'color_acento'):
+            self.fields[nombre].widget.attrs['class'] = 'form-control form-control-color'
+        self.fields['desde'].input_formats = ['%Y-%m-%dT%H:%M']
+        self.fields['hasta'].input_formats = ['%Y-%m-%dT%H:%M']
+
+    def clean_contenido_html(self):
+        # La misma limpieza que los correos masivos: solo formato.
+        return html_correo.limpiar(self.cleaned_data.get('contenido_html', ''))
+
+    def clean_boton_url(self):
+        url = (self.cleaned_data.get('boton_url') or '').strip()
+        if url and not (url.startswith('/') or url.startswith('https://') or url.startswith('http://')):
+            raise forms.ValidationError('Pon una dirección que empiece con / (dentro del sitio) o con https://')
+        return url
+
+    def clean(self):
+        datos = super().clean()
+        for nombre in ('color_fondo', 'color_fondo2', 'color_acento'):
+            if datos.get(nombre) and not COLOR.match(datos[nombre]):
+                self.add_error(nombre, 'Color inválido.')
+        if bool(datos.get('boton_texto')) != bool(datos.get('boton_url')):
+            self.add_error('boton_url', 'Para el botón llena las dos cosas: el texto y el enlace.')
+        if datos.get('desde') and datos.get('hasta') and datos['hasta'] <= datos['desde']:
+            self.add_error('hasta', 'Tiene que ser después de «Desde».')
+        return datos
+
+
+@staff_required
+def lista(request):
+    return render(request, 'panel/promos.html', {
+        'ventanas': VentanaPromo.objects.all(),
+        'la_que_se_ve': VentanaPromo.la_que_se_ve(),
+        'section': 'cfg-promos',
+    })
+
+
+@staff_required
+def formulario(request, pk=None):
+    ventana = get_object_or_404(VentanaPromo, pk=pk) if pk else None
+    form = VentanaPromoForm(request.POST or None, request.FILES or None, instance=ventana)
+    if request.method == 'POST' and form.is_valid():
+        v = form.save()
+        if v.estado == 'visible':
+            messages.success(request, f'«{v.nombre}» quedó guardada y ya se ve en la portada.')
+        elif v.estado == 'programada':
+            messages.success(request, f'«{v.nombre}» quedó guardada: empieza a salir el '
+                                      f'{timezone.localtime(v.desde):%d-%m-%Y a las %H:%M}.')
+        else:
+            messages.success(request, f'«{v.nombre}» quedó guardada. Está apagada: no se ve en la portada.')
+        return redirect('panel:promo_edit', pk=v.pk)
+    return render(request, 'panel/promo_form.html', {
+        'form': form, 'ventana': ventana, 'plantillas': PLANTILLAS, 'section': 'cfg-promos',
+    })
+
+
+@staff_required
+@require_POST
+def prender_apagar(request, pk):
+    v = get_object_or_404(VentanaPromo, pk=pk)
+    v.activa = not v.activa
+    v.save()
+    if v.activa:
+        messages.success(request, f'«{v.nombre}» prendida.' + (
+            ' Ya se ve en la portada.' if v.estado == 'visible' else
+            ' Todavía no sale: revisa sus fechas.') + ' Si había otra prendida, se apagó.')
+    else:
+        messages.success(request, f'«{v.nombre}» apagada: ya no sale en la portada.')
+    return redirect('panel:promos')
+
+
+@staff_required
+@require_POST
+def eliminar(request, pk):
+    v = get_object_or_404(VentanaPromo, pk=pk)
+    nombre = v.nombre
+    v.delete()
+    messages.success(request, f'Se borró «{nombre}».')
+    return redirect('panel:promos')

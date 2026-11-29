@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     CategoryViewSet, ProductViewSet, FAQViewSet, TestimonialViewSet,
     LandingVideoViewSet, LandingStepViewSet, ContactView, ClubView, TextosPortadaView, ConcursoView,
-    VitrinaModelosView,
+    VitrinaModelosView, VentanaPromoView,
 )
 
 router = DefaultRouter()
@@ -20,5 +20,6 @@ urlpatterns = [
     path('club/', ClubView.as_view(), name='club'),
     path('textos/', TextosPortadaView.as_view(), name='textos-portada'),
     path('vitrina/', VitrinaModelosView.as_view(), name='vitrina-modelos'),
+    path('ventana/', VentanaPromoView.as_view(), name='ventana-promo'),
     path('', include(router.urls)),
 ]

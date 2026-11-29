@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import promos, views
 
 app_name = 'panel'
 
@@ -118,6 +118,11 @@ urlpatterns = [
     path('portada/textos/', views.textos_portada, name='textos_portada'),
     path('portada/club/', views.configuracion, {'tab': 'club'}, name='cfg_club'),
     path('portada/concurso/', views.configuracion, {'tab': 'concurso'}, name='cfg_concurso'),
+    path('portada/ventana/', promos.lista, name='promos'),
+    path('portada/ventana/nueva/', promos.formulario, name='promo_nueva'),
+    path('portada/ventana/<int:pk>/', promos.formulario, name='promo_edit'),
+    path('portada/ventana/<int:pk>/prender/', promos.prender_apagar, name='promo_prender'),
+    path('portada/ventana/<int:pk>/eliminar/', promos.eliminar, name='promo_eliminar'),
 
     # El ritmo de entrega es del Aula, no de la portada: vive bajo Academia.
     path('academia/ritmo-de-entrega/', views.configuracion, {'tab': 'aula'}, name='cfg_aula'),

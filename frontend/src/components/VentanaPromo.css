@@ -1,0 +1,62 @@
+/* La ventana promocional de la portada. La vista previa del panel
+   (panel/templates/panel/promo_form.html, clases .vp-*) es copia de esto: si
+   se cambia uno, cambiar el otro. */
+
+.vp-fondo {
+  position: fixed; inset: 0; z-index: 9500;   /* sobre los botones flotantes (900) y la banda de soporte */
+  background: rgba(20, 10, 40, .58);
+  backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  animation: vp-aparece .25s ease-out;
+}
+
+.vp-caja {
+  --vp-fondo: #590599; --vp-fondo2: #2f0053; --vp-acento: #ffcb00;
+  position: relative; width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto;
+  background: #fff; border-radius: 24px;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .5);
+  font-family: 'Outfit', sans-serif;
+  animation: vp-sube .3s cubic-bezier(.2, .9, .3, 1.2);
+}
+
+.vp-cerrar {
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  width: 36px; height: 36px; border-radius: 50%; border: 0;
+  background: rgba(255, 255, 255, .92); color: #2f0053;
+  font-size: 22px; line-height: 1; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
+}
+.vp-cerrar:focus-visible { outline: 3px solid var(--vp-acento); outline-offset: 2px; }
+
+.vp-imagen { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+
+.vp-cabeza {
+  background: linear-gradient(135deg, var(--vp-fondo), var(--vp-fondo2));
+  color: #fff; padding: 26px 26px 22px; position: relative;
+}
+.vp-adorno { position: absolute; right: 22px; bottom: 14px; font-size: 44px; line-height: 1; opacity: .95; }
+.vp-etiqueta {
+  display: inline-block; background: var(--vp-acento); color: #2f0053;
+  font: 800 11px 'Plus Jakarta Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  padding: 5px 11px; border-radius: 99px; margin-bottom: 10px;
+}
+.vp-titulo { font: 700 25px/1.15 'Quicksand', sans-serif; margin: 0; padding-right: 50px; color: #fff; }
+
+.vp-cuerpo { padding: 20px 26px 26px; color: #314158; font-size: 15.5px; line-height: 1.6; }
+.vp-texto p { margin: 0 0 10px; }
+.vp-texto ul { margin: 0 0 10px; padding-left: 20px; }
+.vp-texto img { max-width: 100%; border-radius: 12px; }
+.vp-texto a { color: #8200db; font-weight: 700; }
+
+.vp-boton {
+  display: block; text-align: center; margin-top: 16px;
+  background: var(--vp-acento); color: #2f0053; text-decoration: none;
+  font: 800 15px 'Plus Jakarta Sans', sans-serif;
+  padding: 14px 18px; border-radius: 99px; box-shadow: 0 4px 0 rgba(0, 0, 0, .18);
+}
+.vp-boton:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .18); }
+
+@keyframes vp-aparece { from { opacity: 0; } }
+@keyframes vp-sube { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .vp-fondo, .vp-caja { animation: none; } }

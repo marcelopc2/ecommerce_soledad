@@ -1,0 +1,284 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}{% if ventana %}{{ ventana.nombre }}{% else %}Nueva ventana promocional{% endif %}{% endblock %}
+{% block crumb %}Portada · Ventana promocional{% endblock %}
+{% block heading %}{% if ventana %}{{ ventana.nombre }}{% else %}Nueva ventana promocional{% endif %}{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:promos' %}" class="btn btn-ghost"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+{% endblock %}
+
+{% block content %}
+{% comment %}
+  Izquierda: plantillas y el formulario. Derecha, fija al bajar: cómo se va a
+  ver la ventana, que cambia mientras se escribe. El estilo de la vista previa
+  (.vp-*) es copia del de la portada (frontend/src/components/VentanaPromo.css):
+  si se cambia uno, cambiar el otro.
+{% endcomment %}
+<form method="post" enctype="multipart/form-data" novalidate id="promo-form">
+  {% csrf_token %}
+  {{ form.plantilla }}{{ form.contenido_html }}
+  {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+  <div class="row g-4">
+    <div class="col-xl-7">
+      <div class="pnl-card mb-4"><div class="card-pad">
+        <div class="form-section-title"><i class="bi bi-magic"></i> Empieza con una plantilla</div>
+        <div class="promo-plantillas">
+          {% for p in plantillas %}
+            <button type="button" class="promo-plantilla" data-clave="{{ p.clave }}">
+              <span class="promo-plantilla-color" style="background:linear-gradient(135deg,{{ p.color_fondo }},{{ p.color_fondo2 }})">{{ p.adorno|default:'★' }}</span>
+              <span>{{ p.nombre }}</span>
+            </button>
+          {% endfor %}
+        </div>
+        {{ plantillas|json_script:"promo-plantillas" }}
+        <div class="pnl-campo-ayuda mt-2">Llena todo con textos y colores de esa fecha. Después cambia lo que quieras. Lo que está entre [corchetes] hay que reemplazarlo.</div>
+      </div></div>
+
+      <div class="pnl-card mb-4"><div class="card-pad">
+        <div class="form-section-title"><i class="bi bi-pencil"></i> Lo que dice</div>
+        <div class="mb-3">
+          <label class="form-label">{{ form.nombre.label }}</label>{{ form.nombre }}
+          <div class="pnl-campo-ayuda">{{ form.nombre.help_text }}</div>
+          {% for e in form.nombre.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label">{{ form.adorno.label }}</label>{{ form.adorno }}
+          </div>
+          <div class="col-md-8">
+            <label class="form-label">{{ form.etiqueta.label }}</label>{{ form.etiqueta }}
+            <div class="pnl-campo-ayuda">{{ form.etiqueta.help_text }}</div>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">{{ form.titulo.label }}</label>{{ form.titulo }}
+          {% for e in form.titulo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+        <label class="form-label">{{ form.contenido_html.label }}</label>
+        <div class="promo-editor-wrap"><div id="promo-editor"></div></div>
+        <div id="promo-editor-error" class="text-danger small mt-1"></div>
+        <div class="pnl-campo-ayuda mt-1">Corto: dos o tres líneas se leen; un párrafo largo, nadie lo lee en una ventana.</div>
+
+        <div class="mt-3">
+          <label class="form-label">{{ form.imagen.label }}</label>{{ form.imagen }}
+          <div class="pnl-campo-ayuda">{{ form.imagen.help_text }} Sin fotos de niños: solo hay permiso para usarlas en la página, no en promociones.</div>
+          {% for e in form.imagen.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+      </div></div>
+
+      <div class="pnl-card mb-4"><div class="card-pad">
+        <div class="form-section-title"><i class="bi bi-hand-index"></i> Botón y colores</div>
+        <div class="row g-3">
+          <div class="col-md-5"><label class="form-label">{{ form.boton_texto.label }}</label>{{ form.boton_texto }}</div>
+          <div class="col-md-7"><label class="form-label">{{ form.boton_url.label }}</label>{{ form.boton_url }}
+            <div class="pnl-campo-ayuda">{{ form.boton_url.help_text }}</div>
+            {% for e in form.boton_url.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+          </div>
+        </div>
+        <div class="d-flex gap-4 mt-3 flex-wrap">
+          <div><label class="form-label">{{ form.color_fondo.label }}</label>{{ form.color_fondo }}</div>
+          <div><label class="form-label">{{ form.color_fondo2.label }}</label>{{ form.color_fondo2 }}</div>
+          <div><label class="form-label">{{ form.color_acento.label }}</label>{{ form.color_acento }}</div>
+        </div>
+      </div></div>
+
+      <div class="pnl-card"><div class="card-pad">
+        <div class="form-section-title"><i class="bi bi-calendar-event"></i> Cuándo sale</div>
+        <div class="form-check form-switch mb-3">
+          {{ form.activa }}
+          <label class="form-check-label fw-semibold" for="{{ form.activa.id_for_label }}">{{ form.activa.label }}</label>
+          <div class="pnl-campo-ayuda">Si la prendes, la que estaba prendida se apaga sola: se muestra una a la vez.</div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">{{ form.desde.label }}</label>{{ form.desde }}
+            <div class="pnl-campo-ayuda">{{ form.desde.help_text }}</div></div>
+          <div class="col-md-6"><label class="form-label">{{ form.hasta.label }}</label>{{ form.hasta }}
+            <div class="pnl-campo-ayuda">{{ form.hasta.help_text }}</div>
+            {% for e in form.hasta.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}</div>
+        </div>
+        <div class="mt-3"><label class="form-label">{{ form.frecuencia.label }}</label>{{ form.frecuencia }}</div>
+
+        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+          <button type="submit" class="btn btn-brand"><i class="bi bi-floppy me-1"></i> Guardar</button>
+          {% if ventana %}
+            <button type="submit" form="promo-eliminar" class="btn btn-sm btn-link text-danger text-decoration-none"><i class="bi bi-trash me-1"></i>Borrar</button>
+          {% endif %}
+        </div>
+      </div></div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="promo-lateral">
+        <div class="form-section-title"><i class="bi bi-eye"></i> Así se ve en la portada</div>
+        <div class="vp-fondo-muestra">
+          <div class="vp-caja" id="vp">
+            <button type="button" class="vp-cerrar" aria-label="Cerrar" tabindex="-1">×</button>
+            <img class="vp-imagen" id="vp-imagen" alt="" {% if ventana.imagen %}src="{{ ventana.imagen.url }}"{% else %}hidden{% endif %}>
+            <div class="vp-cabeza" id="vp-cabeza">
+              <span class="vp-adorno" id="vp-adorno"></span>
+              <span class="vp-etiqueta" id="vp-etiqueta"></span>
+              <h2 class="vp-titulo" id="vp-titulo"></h2>
+            </div>
+            <div class="vp-cuerpo">
+              <div class="vp-texto" id="vp-texto"></div>
+              <a class="vp-boton" id="vp-boton" href="#" tabindex="-1"></a>
+            </div>
+          </div>
+        </div>
+        <p class="pnl-campo-ayuda mt-2">En el celular ocupa casi toda la pantalla. Se cierra con la ✕, tocando afuera o con Esc.</p>
+      </div>
+    </div>
+  </div>
+</form>
+{% if ventana %}
+  <form method="post" action="{% url 'panel:promo_eliminar' ventana.pk %}" id="promo-eliminar" hidden
+        hx-confirm="¿Borrar esta ventana? No se puede deshacer.">{% csrf_token %}</form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
+<style>
+  .promo-plantillas { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .promo-plantilla { display:flex; align-items:center; gap:10px; background:#fff; border:1.5px solid #ece5f4; border-radius:12px;
+    padding:8px 10px; font-size:13px; font-weight:600; color:#2f0053; text-align:left; cursor:pointer; }
+  .promo-plantilla:hover { border-color:#8200db; }
+  .promo-plantilla-color { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; color:#fff; font-size:17px; flex-shrink:0; }
+  .promo-editor-wrap { background:#fff; border-radius:12px; }
+  .promo-editor-wrap .ql-toolbar { border-radius:12px 12px 0 0; border-color:#e2d9ef; }
+  .promo-editor-wrap .ql-container { border-radius:0 0 12px 12px; border-color:#e2d9ef; font-size:15px; }
+  .promo-editor-wrap .ql-editor { min-height:140px; }
+  @media (min-width:1200px) { .promo-lateral { position:sticky; top:16px; } }
+  .vp-fondo-muestra { background:rgba(20,10,40,.55); border-radius:18px; padding:28px 18px; display:flex; justify-content:center; }
+
+  /* ---- Copia de frontend/src/components/VentanaPromo.css ---- */
+  .vp-caja { --vp-fondo:#590599; --vp-fondo2:#2f0053; --vp-acento:#ffcb00;
+    position:relative; width:100%; max-width:420px; background:#fff; border-radius:24px; overflow:hidden;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.5); font-family:'Outfit',sans-serif; }
+  .vp-cerrar { position:absolute; top:12px; right:12px; z-index:2; width:36px; height:36px; border-radius:50%; border:0;
+    background:rgba(255,255,255,.92); color:#2f0053; font-size:22px; line-height:1; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,.2); }
+  .vp-imagen { display:block; width:100%; aspect-ratio:2/1; object-fit:cover; }
+  .vp-cabeza { background:linear-gradient(135deg,var(--vp-fondo),var(--vp-fondo2)); color:#fff; padding:26px 26px 22px; position:relative; }
+  .vp-adorno { position:absolute; right:22px; bottom:14px; font-size:44px; line-height:1; opacity:.95; }
+  .vp-etiqueta { display:inline-block; background:var(--vp-acento); color:#2f0053; font:800 11px 'Plus Jakarta Sans',sans-serif;
+    letter-spacing:.08em; text-transform:uppercase; padding:5px 11px; border-radius:99px; margin-bottom:10px; }
+  .vp-etiqueta:empty { display:none; }
+  .vp-titulo { font:700 25px/1.15 'Quicksand',sans-serif; margin:0; padding-right:50px; color:#fff; }
+  .vp-cuerpo { padding:20px 26px 26px; color:#314158; font-size:15.5px; line-height:1.6; }
+  .vp-texto p { margin:0 0 10px; }
+  .vp-texto img { max-width:100%; border-radius:12px; }
+  .vp-texto a { color:#8200db; font-weight:700; }
+  .vp-boton { display:block; text-align:center; margin-top:16px; background:var(--vp-acento); color:#2f0053; text-decoration:none;
+    font:800 15px 'Plus Jakarta Sans',sans-serif; padding:14px 18px; border-radius:99px; box-shadow:0 4px 0 rgba(0,0,0,.18); }
+  .vp-boton:empty { display:none; }
+</style>
+<script>
+  (function () {
+    var URL_IMAGEN = '{% url "panel:correo_imagen" %}'
+    var form = document.getElementById('promo-form')
+    if (!form || form.dataset.listo) return
+    form.dataset.listo = '1'
+    var campo = function (n) { return form.querySelector('[name=' + n + ']') }
+    var oculto = campo('contenido_html')
+    var errorEl = document.getElementById('promo-editor-error')
+    var vp = document.getElementById('vp')
+    var quill
+
+    function csrf() { return campo('csrfmiddlewaretoken').value }
+    function htmlDe(q) { return q.getSemanticHTML().replace(/&nbsp;/g, ' ').replace(/ /g, ' ') }
+
+    function pintar() {
+      vp.style.setProperty('--vp-fondo', campo('color_fondo').value)
+      vp.style.setProperty('--vp-fondo2', campo('color_fondo2').value)
+      vp.style.setProperty('--vp-acento', campo('color_acento').value)
+      document.getElementById('vp-adorno').textContent = campo('adorno').value
+      document.getElementById('vp-etiqueta').textContent = campo('etiqueta').value
+      document.getElementById('vp-titulo').textContent = campo('titulo').value || 'Título de la promoción'
+      document.getElementById('vp-boton').textContent = campo('boton_texto').value
+      if (quill) {
+        oculto.value = htmlDe(quill)
+        // Vista previa: el mismo HTML que se va a guardar. Lo escribe la persona
+        // del equipo en su propio navegador; al guardar, el servidor lo limpia.
+        document.getElementById('vp-texto').innerHTML = oculto.value
+      }
+    }
+    form.addEventListener('input', pintar)
+
+    // Imagen nueva: se ve al tiro, antes de guardar.
+    campo('imagen').addEventListener('change', function () {
+      var f = this.files && this.files[0], img = document.getElementById('vp-imagen')
+      if (!f) return
+      var r = new FileReader()
+      r.onload = function () { img.src = r.result; img.hidden = false }
+      r.readAsDataURL(f)
+    })
+
+    var plantillas = JSON.parse(document.getElementById('promo-plantillas').textContent)
+    function aplicar(p) {
+      ['adorno', 'etiqueta', 'titulo', 'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2', 'color_acento']
+        .forEach(function (n) { campo(n).value = p[n] || '' })
+      if (!campo('nombre').value) campo('nombre').value = p.nombre + ' ' + new Date().getFullYear()
+      campo('plantilla').value = p.clave
+      quill.setContents([])
+      quill.clipboard.dangerouslyPasteHTML(p.html)
+      pintar()
+    }
+    document.querySelectorAll('.promo-plantilla').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = plantillas.find(function (x) { return x.clave === b.dataset.clave })
+        var hayAlgo = quill.getText().trim().length > 0 && campo('titulo').value
+        if (!hayAlgo) return aplicar(p)
+        if (window.pnlConfirmar) {
+          window.pnlConfirmar('¿Cargar la plantilla «' + p.nombre + '»? Reemplaza el título, el texto y los colores.', function () { aplicar(p) })
+        } else if (confirm('¿Cargar la plantilla «' + p.nombre + '»? Reemplaza el título, el texto y los colores.')) {
+          aplicar(p)
+        }
+      })
+    })
+
+    function subirArchivo(archivo) {
+      errorEl.textContent = 'Subiendo imagen…'
+      var datos = new FormData()
+      datos.append('imagen', archivo)
+      fetch(URL_IMAGEN, { method: 'POST', body: datos, headers: { 'X-CSRFToken': csrf() } })
+        .then(function (r) { return r.json() })
+        .then(function (j) {
+          if (j.error) { errorEl.textContent = j.error; return }
+          errorEl.textContent = ''
+          var rango = quill.getSelection(true)
+          quill.insertEmbed(rango ? rango.index : quill.getLength(), 'image', j.url, 'user')
+        })
+        .catch(function () { errorEl.textContent = 'No se pudo subir la imagen.' })
+    }
+
+    function iniciar() {
+      Quill.register(Quill.import('attributors/style/align'), true)
+      Quill.register(Quill.import('attributors/style/color'), true)
+      quill = new Quill('#promo-editor', {
+        theme: 'snow',
+        placeholder: 'Escribe el mensaje de la promoción…',
+        modules: { toolbar: { container: [
+          ['bold', 'italic', 'underline'], [{ color: [] }], [{ align: [] }],
+          [{ list: 'bullet' }], ['link', 'image'], ['clean'],
+        ], handlers: { image: function () {
+          var input = document.createElement('input')
+          input.type = 'file'; input.accept = 'image/png,image/jpeg,image/gif,image/webp'
+          input.onchange = function () { if (input.files[0]) subirArchivo(input.files[0]) }
+          input.click()
+        } } } },
+      })
+      if (oculto.value) quill.clipboard.dangerouslyPasteHTML(oculto.value)
+      quill.on('text-change', pintar)
+      pintar()
+    }
+    if (window.Quill) iniciar()
+    else {
+      var s = document.createElement('script')
+      s.src = 'https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js'
+      s.onload = iniciar
+      document.head.appendChild(s)
+    }
+  })()
+</script>
+{% endblock %}
