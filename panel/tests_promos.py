@@ -97,3 +97,57 @@ class PanelVentanaPromoTests(TestCase):
     def test_solo_el_equipo(self):
         self.client.logout()
         self.assertNotEqual(self.client.get(reverse('panel:promos')).status_code, 200)
+
+
+class OfertaYVistaPreviaTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user(username='k@ib.cl', email='k@ib.cl', is_staff=True))
+
+    def _datos(self, **kw):
+        d = {'nombre': 'Navidad', 'titulo': 'Regala ingenio', 'oferta': '20% OFF', 'contenido_html': '<p>Hola</p>',
+             'boton_texto': 'Ver', 'boton_url': '/#kits', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d',
+             'frecuencia': 'dia'}
+        d.update(kw)
+        return d
+
+    def test_no_deja_prometer_un_cupon_que_no_existe(self):
+        r = self.client.post(reverse('panel:promo_nueva'), self._datos(cupon='NAVIDAD20'))
+        self.assertContains(r, 'no existe')
+        self.assertFalse(VentanaPromo.objects.exists())
+        from payments.models import Coupon
+        Coupon.objects.create(code='NAVIDAD20', value=20)
+        self.client.post(reverse('panel:promo_nueva'), self._datos(cupon='navidad20'))
+        self.assertEqual(VentanaPromo.objects.get().cupon, 'NAVIDAD20')
+
+    def test_cuenta_regresiva_necesita_fecha(self):
+        r = self.client.post(reverse('panel:promo_nueva'), self._datos(mostrar_contador='on'))
+        self.assertContains(r, 'cuenta regresiva')
+        self.assertFalse(VentanaPromo.objects.exists())
+
+    def test_la_api_entrega_la_cuenta_solo_si_se_pidio(self):
+        hasta = timezone.now() + timedelta(days=3)
+        _ventana(hasta=hasta, mostrar_contador=True, oferta='20% OFF')
+        r = self.client.get('/api/catalog/ventana/').json()
+        self.assertEqual(r['oferta'], '20% OFF')
+        self.assertIsNotNone(r['termina'])
+
+    def test_ver_en_la_portada_aunque_este_apagada(self):
+        from panel.promos import url_vista
+        v = _ventana(activa=False)
+        r = self.client.get(reverse('panel:promo_edit', args=[v.pk]))
+        self.assertContains(r, 'Ver en la portada')
+        firma = url_vista(v).split('vista_promo=')[1]
+        self.client.logout()
+        datos = self.client.get('/api/catalog/ventana/', {'vista': firma}).json()
+        self.assertEqual(datos['id'], v.pk)
+        self.assertTrue(datos['vista'])
+        # una firma inventada no muestra nada
+        self.assertEqual(self.client.get('/api/catalog/ventana/', {'vista': 'x'}).json(), {})
+
+    def test_el_estilo_del_panel_es_el_mismo_de_la_portada(self):
+        from pathlib import Path
+        from django.conf import settings
+        base = Path(settings.BASE_DIR)
+        sitio = (base / 'frontend/src/components/VentanaPromo.css').read_text(encoding='utf-8')
+        panel = (base / 'panel/static/panel/ventana-promo.css').read_text(encoding='utf-8')
+        self.assertEqual(sitio, panel, 'Copia frontend/src/components/VentanaPromo.css a panel/static/panel/ventana-promo.css')

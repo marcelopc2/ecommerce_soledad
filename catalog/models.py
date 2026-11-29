@@ -879,12 +879,21 @@ class VentanaPromo(models.Model):
 
     etiqueta = models.CharField('Etiqueta', max_length=40, blank=True,
                                 help_text='El texto chico de arriba. Ej. «Especial Navidad».')
+    oferta = models.CharField('La oferta, en grande', max_length=24, blank=True,
+                              help_text='Lo que se lee primero. Corto: «20% OFF», «-$10.000», «2x1», «Envío gratis».')
     titulo = models.CharField('Título', max_length=120)
     contenido_html = models.TextField('Contenido', blank=True)
     imagen = models.FileField(
         'Imagen', upload_to='promos/', blank=True,
         validators=[FileExtensionValidator(['jpg', 'jpeg', 'png', 'webp', 'gif'])],
         help_text='Opcional. Va arriba, a lo ancho. Ideal 1200 × 600 px.')
+    cupon = models.CharField('Cupón', max_length=30, blank=True,
+                             help_text='Opcional. Sale en un recuadro con botón «Copiar». Tiene que existir en Tienda → Cupones.')
+    mostrar_contador = models.BooleanField(
+        'Mostrar cuenta regresiva', default=False,
+        help_text='«Termina en 2 d 14 h 03 m». Cuenta hasta la fecha «Hasta»: sin esa fecha no se muestra.')
+    condiciones = models.CharField('Letra chica', max_length=200, blank=True,
+                                   help_text='Ej. «Válido hasta el 24-12 o hasta agotar stock. No acumulable.»')
     boton_texto = models.CharField('Texto del botón', max_length=40, blank=True)
     boton_url = models.CharField('Enlace del botón', max_length=300, blank=True,
                                  help_text='Ej. /#kits para ir a los productos, o una dirección completa.')

@@ -239,14 +239,26 @@ class VentanaPromoView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
+        from django.core import signing
         from .models import VentanaPromo
-        v = VentanaPromo.la_que_se_ve()
+        v, vista = None, False
+        # ?vista=<firma>: el botón «Ver en la portada» del panel, para revisar una
+        # ventana apagada. La firma la da el panel y vence a las 2 horas.
+        if request.GET.get('vista'):
+            try:
+                pk = signing.loads(request.GET['vista'], salt='ventana-promo-vista', max_age=2 * 3600)
+                v, vista = VentanaPromo.objects.filter(pk=pk).first(), True
+            except signing.BadSignature:
+                pass
+        if v is None and not vista:
+            v = VentanaPromo.la_que_se_ve()
         if not v:
             return Response({})
         return Response({
-            'id': v.pk, 'version': v.version, 'frecuencia': v.frecuencia,
-            'etiqueta': v.etiqueta, 'titulo': v.titulo, 'adorno': v.adorno,
-            'html': v.contenido_html,
+            'id': v.pk, 'version': v.version, 'frecuencia': v.frecuencia, 'vista': vista,
+            'etiqueta': v.etiqueta, 'oferta': v.oferta, 'titulo': v.titulo, 'adorno': v.adorno,
+            'html': v.contenido_html, 'cupon': v.cupon, 'condiciones': v.condiciones,
+            'termina': v.hasta.isoformat() if (v.mostrar_contador and v.hasta) else None,
             'imagen': request.build_absolute_uri(v.imagen.url) if v.imagen else '',
             'boton_texto': v.boton_texto, 'boton_url': v.boton_url,
             'color_fondo': v.color_fondo, 'color_fondo2': v.color_fondo2, 'color_acento': v.color_acento,

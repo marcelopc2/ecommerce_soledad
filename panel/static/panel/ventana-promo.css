@@ -1,0 +1,142 @@
+/* La ventana promocional de la portada, al estilo de las tiendas grandes:
+   imagen grande con color a la izquierda, la oferta en letras enormes a la
+   derecha, cuenta regresiva, cupón para copiar, botón fuerte y «No, gracias».
+
+   Este archivo está COPIADO tal cual en panel/static/panel/ventana-promo.css
+   para la vista previa del panel (una prueba revisa que sean iguales). */
+
+.vp-fondo {
+  position: fixed; inset: 0; z-index: 9500;   /* sobre los botones flotantes (900) y la banda de soporte */
+  background: rgba(12, 6, 28, .62);
+  backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  animation: vp-aparece .25s ease-out;
+}
+
+.vp-caja {
+  --vp-fondo: #590599; --vp-fondo2: #2f0053; --vp-acento: #ffcb00;
+  position: relative; width: 100%; max-width: 820px; max-height: calc(100vh - 32px); overflow: auto;
+  display: grid; grid-template-columns: 44% 56%;
+  background: #fff; border-radius: 22px;
+  box-shadow: 0 40px 80px -24px rgba(0, 0, 0, .6);
+  font-family: 'Outfit', sans-serif; color: #1f1633;
+  animation: vp-sube .35s cubic-bezier(.2, .9, .3, 1.15);
+}
+
+.vp-cerrar {
+  position: absolute; top: 14px; right: 14px; z-index: 3;
+  width: 38px; height: 38px; border-radius: 50%; border: 0;
+  background: #f3f0f7; color: #4a4458; font-size: 24px; line-height: 1; cursor: pointer;
+  transition: background .15s;
+}
+.vp-cerrar:hover { background: #e6e0ee; }
+.vp-cerrar:focus-visible { outline: 3px solid var(--vp-fondo); outline-offset: 2px; }
+
+/* ---- Lado visual ---- */
+.vp-visual {
+  position: relative; overflow: hidden; min-height: 460px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, .22) 0 2px, transparent 3px) 0 0 / 46px 46px,
+    radial-gradient(circle at 70% 60%, rgba(255, 255, 255, .14) 0 1.5px, transparent 2.5px) 0 0 / 34px 34px,
+    linear-gradient(150deg, var(--vp-fondo), var(--vp-fondo2));
+  display: flex; align-items: center; justify-content: center;
+}
+.vp-visual::before {           /* el marco punteado de adentro */
+  content: ''; position: absolute; inset: 12px;
+  border: 2px dashed rgba(255, 255, 255, .45); border-radius: 14px; pointer-events: none;
+}
+.vp-visual::after {            /* un brillo detrás de la imagen */
+  content: ''; position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .35), transparent 68%);
+}
+.vp-imagen {
+  position: relative; z-index: 1; width: 78%; max-height: 72%; object-fit: contain;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .35));
+  animation: vp-flota 5s ease-in-out infinite;
+}
+.vp-adorno {
+  position: absolute; z-index: 2; top: 26px; left: 28px;
+  font-size: 46px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
+  transform: rotate(-10deg);
+}
+.vp-sello {
+  position: absolute; z-index: 2; bottom: 30px; left: 50%; transform: translateX(-50%) rotate(-3deg);
+  background: #fff; color: var(--vp-fondo);
+  font: 900 22px 'Plus Jakarta Sans', sans-serif; letter-spacing: .01em; white-space: nowrap;
+  padding: 10px 22px; border-radius: 12px; box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
+}
+
+/* ---- Lado del texto ---- */
+.vp-contenido { padding: 46px 42px 34px; display: flex; flex-direction: column; justify-content: center; }
+.vp-etiqueta {
+  align-self: flex-start;
+  color: var(--vp-fondo); background: color-mix(in srgb, var(--vp-fondo) 10%, #fff);
+  font: 800 12px 'Plus Jakarta Sans', sans-serif; letter-spacing: .12em; text-transform: uppercase;
+  padding: 6px 12px; border-radius: 99px; margin-bottom: 14px;
+}
+.vp-oferta {
+  font: 900 60px/0.95 'Plus Jakarta Sans', sans-serif; letter-spacing: -.02em;
+  color: var(--vp-fondo); margin: 0 0 8px;
+}
+.vp-titulo { font: 800 26px/1.15 'Plus Jakarta Sans', sans-serif; margin: 0 0 10px; color: #1f1633; }
+.vp-texto { font-size: 16px; line-height: 1.55; color: #4a4458; }
+.vp-texto p { margin: 0 0 8px; }
+.vp-texto ul { margin: 0 0 8px; padding-left: 20px; }
+.vp-texto img { max-width: 100%; border-radius: 10px; }
+.vp-texto a { color: var(--vp-fondo); font-weight: 700; }
+
+.vp-contador { display: flex; gap: 8px; margin: 14px 0 4px; }
+.vp-contador > div {
+  flex: 1; max-width: 70px; text-align: center; background: #1f1633; color: #fff;
+  border-radius: 10px; padding: 8px 4px 6px;
+}
+.vp-contador b { display: block; font: 900 26px/1 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; }
+.vp-contador span { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-top: 4px; }
+
+.vp-cupon {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px;
+  border: 2px dashed var(--vp-fondo); border-radius: 12px; padding: 8px 8px 8px 14px;
+  background: color-mix(in srgb, var(--vp-fondo) 6%, #fff);
+}
+.vp-cupon small { display: block; font-size: 11px; color: #6b6178; }
+.vp-cupon strong { font: 900 20px 'Plus Jakarta Sans', sans-serif; letter-spacing: .06em; color: #1f1633; }
+.vp-copiar {
+  margin-left: auto; border: 0; cursor: pointer; border-radius: 8px; padding: 9px 14px;
+  background: #1f1633; color: #fff; font: 800 13px 'Plus Jakarta Sans', sans-serif;
+}
+
+.vp-boton {
+  display: block; text-align: center; margin-top: 18px;
+  background: var(--vp-fondo); color: #fff; text-decoration: none;
+  font: 800 17px 'Plus Jakarta Sans', sans-serif; letter-spacing: .01em;
+  padding: 16px 20px; border-radius: 12px;
+  box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--vp-fondo) 70%, transparent);
+  transition: transform .15s, filter .15s;
+}
+.vp-boton:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.vp-no {
+  display: block; width: 100%; margin-top: 10px; background: none; border: 1.5px solid #e2dcea;
+  border-radius: 12px; padding: 11px; cursor: pointer;
+  font: 700 13.5px 'Plus Jakarta Sans', sans-serif; color: #6b6178;
+}
+.vp-no:hover { border-color: #c9bfd6; color: #4a4458; }
+.vp-condiciones { font-size: 11.5px; color: #8a8095; margin: 12px 0 0; line-height: 1.4; }
+
+/* ---- Celular: una columna, la imagen arriba más baja ---- */
+@media (max-width: 680px) {
+  .vp-caja { grid-template-columns: 1fr; max-width: 440px; }
+  .vp-visual { min-height: 190px; }
+  .vp-imagen { width: 46%; max-height: 160px; }
+  .vp-adorno { font-size: 34px; top: 20px; left: 22px; }
+  .vp-sello { font-size: 17px; bottom: 18px; padding: 7px 16px; }
+  .vp-contenido { padding: 24px 22px 22px; }
+  .vp-oferta { font-size: 44px; }
+  .vp-titulo { font-size: 21px; }
+  .vp-cerrar { background: rgba(255, 255, 255, .92); }
+}
+
+@keyframes vp-aparece { from { opacity: 0; } }
+@keyframes vp-sube { from { opacity: 0; transform: translateY(28px) scale(.96); } }
+@keyframes vp-flota { 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .vp-fondo, .vp-caja, .vp-imagen { animation: none; } }

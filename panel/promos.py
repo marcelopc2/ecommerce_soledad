@@ -16,28 +16,29 @@ from .forms import BootstrapFormMixin
 from .views import staff_required
 
 COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
+SAL_VISTA = 'ventana-promo-vista'
 
 
 class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = VentanaPromo
-        fields = ['nombre', 'plantilla', 'etiqueta', 'titulo', 'contenido_html', 'imagen',
-                  'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2', 'color_acento', 'adorno',
+        fields = ['nombre', 'plantilla', 'etiqueta', 'oferta', 'titulo', 'contenido_html', 'imagen',
+                  'cupon', 'mostrar_contador', 'condiciones',
+                  'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2', 'adorno',
                   'activa', 'desde', 'hasta', 'frecuencia']
         widgets = {
             'plantilla': forms.HiddenInput(),
             'contenido_html': forms.HiddenInput(),
             'color_fondo': forms.TextInput(attrs={'type': 'color'}),
             'color_fondo2': forms.TextInput(attrs={'type': 'color'}),
-            'color_acento': forms.TextInput(attrs={'type': 'color'}),
             'desde': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
             'hasta': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
         }
-        labels = {'color_fondo': 'Fondo', 'color_fondo2': 'Fondo (degradado)', 'color_acento': 'Botón'}
+        labels = {'color_fondo': 'Color principal', 'color_fondo2': 'Segundo color (degradado)'}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for nombre in ('color_fondo', 'color_fondo2', 'color_acento'):
+        for nombre in ('color_fondo', 'color_fondo2'):
             self.fields[nombre].widget.attrs['class'] = 'form-control form-control-color'
         self.fields['desde'].input_formats = ['%Y-%m-%dT%H:%M']
         self.fields['hasta'].input_formats = ['%Y-%m-%dT%H:%M']
@@ -45,6 +46,15 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
     def clean_contenido_html(self):
         # La misma limpieza que los correos masivos: solo formato.
         return html_correo.limpiar(self.cleaned_data.get('contenido_html', ''))
+
+    def clean_cupon(self):
+        # Prometer un cupón que no funciona al pagar es lo peor que puede pasar.
+        from payments.models import Coupon
+        codigo = (self.cleaned_data.get('cupon') or '').strip().upper()
+        if codigo and not Coupon.objects.filter(code=codigo).exists():
+            raise forms.ValidationError(
+                f'El cupón «{codigo}» no existe. Créalo primero en Tienda → Cupones, o deja este campo vacío.')
+        return codigo
 
     def clean_boton_url(self):
         url = (self.cleaned_data.get('boton_url') or '').strip()
@@ -54,13 +64,15 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean(self):
         datos = super().clean()
-        for nombre in ('color_fondo', 'color_fondo2', 'color_acento'):
+        for nombre in ('color_fondo', 'color_fondo2'):
             if datos.get(nombre) and not COLOR.match(datos[nombre]):
                 self.add_error(nombre, 'Color inválido.')
         if bool(datos.get('boton_texto')) != bool(datos.get('boton_url')):
             self.add_error('boton_url', 'Para el botón llena las dos cosas: el texto y el enlace.')
         if datos.get('desde') and datos.get('hasta') and datos['hasta'] <= datos['desde']:
             self.add_error('hasta', 'Tiene que ser después de «Desde».')
+        if datos.get('mostrar_contador') and not datos.get('hasta'):
+            self.add_error('hasta', 'Para la cuenta regresiva pon la fecha «Hasta»: es hasta cuándo cuenta.')
         return datos
 
 
@@ -89,7 +101,18 @@ def formulario(request, pk=None):
         return redirect('panel:promo_edit', pk=v.pk)
     return render(request, 'panel/promo_form.html', {
         'form': form, 'ventana': ventana, 'plantillas': PLANTILLAS, 'section': 'cfg-promos',
+        'url_vista': url_vista(ventana) if ventana else '',
     })
+
+
+def url_vista(ventana):
+    """La portada de verdad mostrando ESTA ventana aunque esté apagada, para
+    revisarla antes de prenderla. El permiso va firmado y dura 2 horas (ver
+    catalog.views.VentanaPromoView): no se puede adivinar ni reusar después."""
+    from django.conf import settings
+    from django.core import signing
+    token = signing.dumps(ventana.pk, salt=SAL_VISTA)
+    return f"{settings.FRONTEND_URL.rstrip('/')}/?vista_promo={token}"
 
 
 @staff_required
