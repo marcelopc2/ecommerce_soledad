@@ -53,6 +53,10 @@
 .vp-fondo-horizontal { --vp-bg: linear-gradient(90deg, var(--vp-fondo), var(--vp-fondo2)); }
 .vp-fondo-circular { --vp-bg: radial-gradient(circle at 50% 45%, var(--vp-fondo) 0%, var(--vp-fondo2) 85%); }
 .vp-fondo-solido { --vp-bg: linear-gradient(var(--vp-fondo), var(--vp-fondo)); }
+/* Imagen propia (un diseño subido en el panel): llena el panel; abajo, el color 1 por si tarda en cargar. */
+.vp-fondo-imagen { --vp-bg: var(--vp-fondo-img, none) center / cover no-repeat var(--vp-fondo); }
+.vp-sin-imagen .vp-imagen { display: none; }
+.vp-fondo-imagen .vp-visual::after { display: none; }   /* sin el brillo: el diseño se ve tal cual */
 .vp-sin-puntos { --vp-puntos: linear-gradient(transparent, transparent); }
 .vp-sin-marco .vp-visual::before { display: none; }
 .vp-visual::before {           /* el marco punteado de adentro */

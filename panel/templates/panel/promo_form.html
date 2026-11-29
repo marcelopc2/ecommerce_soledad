@@ -149,6 +149,10 @@
               <label class="form-check-label" for="b-{{ clave }}">{{ nombre }}</label>
             </div>
           {% endfor %}
+          <div class="form-check form-switch">
+            {{ form.mostrar_imagen }}
+            <label class="form-check-label" for="{{ form.mostrar_imagen.id_for_label }}">Imagen principal (los bloques o la tuya)</label>
+          </div>
           {{ form.mostrar_contador.as_hidden }}
         </div>
       </div></div>
@@ -161,6 +165,19 @@
           {% endfor %}
         </div>
         <div class="cell-sub mb-2" id="ed-tipo-nombre"></div>
+        <div class="ed-fondo-imagen mb-3" data-ed="fondo-imagen" hidden>
+          <input type="file" name="fondo_imagen" id="ed-fondo-input" accept="image/png,image/jpeg,image/webp" hidden
+                 data-actual="{% if ventana.fondo_imagen %}{{ ventana.fondo_imagen.url }}{% endif %}">
+          <input type="checkbox" name="fondo_imagen-clear" id="ed-fondo-quitar" hidden>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-brand" id="ed-fondo-subir"><i class="bi bi-upload me-1"></i>Subir mi diseño</button>
+            <button type="button" class="btn btn-sm btn-ghost text-danger" data-ed="fondo-quitar" hidden>Quitar</button>
+          </div>
+          <div class="pnl-campo-ayuda mt-2">
+            Ideal 800 × 1000 px (vertical), en JPG o PNG. Llena todo el lado de color: deja lo importante al centro,
+            porque en el celular se ve una franja ancha. Si tu diseño ya trae todo, apaga «Imagen principal» y los stickers que sobren.
+          </div>
+        </div>
         <div class="ed-paletas">
           {% for p in paletas %}
             <button type="button" class="ed-paleta" data-c1="{{ p.0 }}" data-c2="{{ p.1 }}" title="{{ p.2 }}"
@@ -214,7 +231,7 @@
 {% block scripts %}
 <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.bubble.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800;900&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
-<link href="{% static 'panel/ventana-promo.css' %}?v=5" rel="stylesheet">
+<link href="{% static 'panel/ventana-promo.css' %}?v=6" rel="stylesheet">
 <style>
   .ed-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start; }
   @media (max-width:1199px) { .ed-layout { grid-template-columns:1fr; } }
@@ -228,7 +245,7 @@
   .ed-paletas { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
   .ed-paleta { aspect-ratio:1; border-radius:10px; border:2px solid #fff; box-shadow:0 0 0 1px #e2dcea; cursor:pointer; }
   .ed-paleta.activa { box-shadow:0 0 0 2px #8200db; }
-  .ed-tipos { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:4px; }
+  .ed-tipos { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-bottom:4px; }
   .ed-tipo { aspect-ratio:1; border-radius:10px; border:1.5px solid #e2dcea; background:#fff; padding:4px; cursor:pointer; }
   .ed-tipo span { display:block; width:100%; height:100%; border-radius:7px; }
   .ed-tipo.activa { border-color:#8200db; box-shadow:0 0 0 2px rgba(130,0,219,.18); }
@@ -404,34 +421,64 @@
 
     // ---------- Fondo: colores, tipo, puntitos y marco ----------
     var TIPOS = { diagonal: 'Degradado diagonal', vertical: 'Degradado de arriba a abajo',
-                  horizontal: 'Degradado de lado a lado', circular: 'Degradado circular', solido: 'Un solo color' }
+                  horizontal: 'Degradado de lado a lado', circular: 'Degradado circular', solido: 'Un solo color',
+                  imagen: 'Imagen propia (tu diseño)' }
+    // El diseño propio de fondo: el que ya está guardado, o el recién elegido (se ve antes de guardar).
+    var fondoInput = $('ed-fondo-input'), fondoQuitar = $('ed-fondo-quitar')
+    var fondoUrl = fondoInput.dataset.actual || ''
     function muestraDe(tipo, c1, c2) {
       return { diagonal: 'linear-gradient(150deg,' + c1 + ',' + c2 + ')', vertical: 'linear-gradient(180deg,' + c1 + ',' + c2 + ')',
                horizontal: 'linear-gradient(90deg,' + c1 + ',' + c2 + ')', circular: 'radial-gradient(circle,' + c1 + ',' + c2 + ')',
-               solido: c1 }[tipo]
+               solido: c1,
+               imagen: fondoUrl ? 'url("' + fondoUrl + '") center / cover' : 'repeating-linear-gradient(45deg,#ece5f4 0 6px,#fff 6px 12px)' }[tipo]
     }
     function pintarColores() {
       var c1 = campo('color_fondo').value, c2 = campo('color_fondo2').value
       var tipo = campo('fondo_tipo').value || 'diagonal'
       vp.style.setProperty('--vp-fondo', c1)
       vp.style.setProperty('--vp-fondo2', c2)
+      if (fondoUrl) vp.style.setProperty('--vp-fondo-img', 'url("' + fondoUrl + '")')
+      else vp.style.removeProperty('--vp-fondo-img')
       Object.keys(TIPOS).forEach(function (k) { vp.classList.toggle('vp-fondo-' + k, k === tipo) })
       vp.classList.toggle('vp-sin-puntos', !campo('fondo_puntos').checked)
       vp.classList.toggle('vp-sin-marco', !campo('fondo_marco').checked)
+      vp.classList.toggle('vp-sin-imagen', !campo('mostrar_imagen').checked)
       document.querySelectorAll('.ed-tipo').forEach(function (b) {
         b.classList.toggle('activa', b.dataset.tipo === tipo)
         b.querySelector('span').style.background = muestraDe(b.dataset.tipo, c1, c2)
       })
       $('ed-tipo-nombre').textContent = TIPOS[tipo]
-      ed('color2').style.visibility = tipo === 'solido' ? 'hidden' : ''
+      ed('color2').style.visibility = (tipo === 'solido' || tipo === 'imagen') ? 'hidden' : ''
+      ed('fondo-imagen').hidden = tipo !== 'imagen'
+      ed('fondo-quitar').hidden = !fondoUrl
       document.querySelectorAll('.ed-paleta').forEach(function (p) {
         p.classList.toggle('activa', p.dataset.c1 === c1 && p.dataset.c2 === c2)
       })
     }
     ;['color_fondo', 'color_fondo2'].forEach(function (n) { campo(n).addEventListener('input', pintarColores) })
-    ;['fondo_puntos', 'fondo_marco'].forEach(function (n) { campo(n).addEventListener('change', pintarColores) })
+    ;['fondo_puntos', 'fondo_marco', 'mostrar_imagen'].forEach(function (n) { campo(n).addEventListener('change', pintarColores) })
+    $('ed-fondo-subir').addEventListener('click', function () { fondoInput.click() })
+    fondoInput.addEventListener('change', function () {
+      var f = fondoInput.files && fondoInput.files[0]
+      if (!f) return
+      fondoQuitar.checked = false
+      var r = new FileReader()
+      r.onload = function () { fondoUrl = r.result; pintarColores() }
+      r.readAsDataURL(f)
+    })
+    ed('fondo-quitar').addEventListener('click', function () {
+      fondoInput.value = ''; fondoQuitar.checked = true; fondoUrl = ''
+      campo('fondo_tipo').value = 'diagonal'; pintarColores()
+    })
     document.querySelectorAll('.ed-tipo').forEach(function (b) {
-      b.addEventListener('click', function () { campo('fondo_tipo').value = b.dataset.tipo; pintarColores() })
+      b.addEventListener('click', function () {
+        // Con un diseño propio, los puntitos y el marco se apagan (se pueden volver a prender).
+        if (b.dataset.tipo === 'imagen' && campo('fondo_tipo').value !== 'imagen') {
+          campo('fondo_puntos').checked = false; campo('fondo_marco').checked = false
+        }
+        campo('fondo_tipo').value = b.dataset.tipo; pintarColores()
+        if (b.dataset.tipo === 'imagen' && !fondoUrl) fondoInput.click()   // sin diseño subido: a elegirlo
+      })
     })
     document.querySelectorAll('.ed-paleta').forEach(function (p) {
       p.addEventListener('click', function () {
@@ -660,6 +707,7 @@
       campo('fondo_tipo').value = p.fondo_tipo || 'diagonal'
       campo('fondo_puntos').checked = true
       campo('fondo_marco').checked = true
+      campo('mostrar_imagen').checked = true
       campo('imagen_x').value = 0; campo('imagen_y').value = 0; campo('imagen_escala').value = 1
       usarBloques()
       if (!campo('nombre').value) campo('nombre').value = p.nombre + ' ' + new Date().getFullYear()

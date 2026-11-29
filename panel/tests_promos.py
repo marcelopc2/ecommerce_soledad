@@ -228,3 +228,38 @@ class StickersTests(TestCase):
         for p in PLANTILLAS:
             self.assertTrue(p['stickers'], p['clave'])
             self.assertNotIn('adorno', p)
+
+
+class FondoPropioTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user(username='f@ib.cl', email='f@ib.cl', is_staff=True))
+        self.datos = {'nombre': 'X', 'titulo': 'T', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d', 'frecuencia': 'dia'}
+
+    def _imagen(self):
+        import io as _io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+        b = _io.BytesIO()
+        Image.new('RGB', (20, 20), '#590599').save(b, 'PNG')
+        return SimpleUploadedFile('diseno.png', b.getvalue(), content_type='image/png')
+
+    def test_imagen_propia_sin_subirla_no_se_guarda(self):
+        r = self.client.post(reverse('panel:promo_nueva'), {**self.datos, 'fondo_tipo': 'imagen'})
+        self.assertContains(r, 'sube la imagen')
+        self.assertFalse(VentanaPromo.objects.exists())
+
+    def test_imagen_propia_y_sin_imagen_principal(self):
+        import tempfile
+        from django.test import override_settings
+        with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
+            self.client.post(reverse('panel:promo_nueva'), {
+                **self.datos, 'fondo_tipo': 'imagen', 'fondo_imagen': self._imagen()})
+            v = VentanaPromo.objects.get()
+            self.assertTrue(v.fondo_imagen)
+            self.assertFalse(v.mostrar_imagen)       # el interruptor no llegó marcado
+            v.activa = True
+            v.save()
+            r = self.client.get('/api/catalog/ventana/').json()
+            self.assertEqual(r['fondo_tipo'], 'imagen')
+            self.assertIn('/promos/', r['fondo_imagen'])
+            self.assertFalse(r['mostrar_imagen'])

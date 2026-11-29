@@ -915,10 +915,17 @@ class VentanaPromo(models.Model):
     # La limpia panel/promos.py (VentanaPromoForm.clean_stickers).
     stickers = models.JSONField(default=list, blank=True)
 
-    DIAGONAL, VERTICAL, HORIZONTAL, CIRCULAR, SOLIDO = 'diagonal', 'vertical', 'horizontal', 'circular', 'solido'
+    DIAGONAL, VERTICAL, HORIZONTAL, CIRCULAR, SOLIDO, IMAGEN = (
+        'diagonal', 'vertical', 'horizontal', 'circular', 'solido', 'imagen')
     TIPOS_FONDO = [(DIAGONAL, 'Degradado diagonal'), (VERTICAL, 'Degradado de arriba a abajo'),
                    (HORIZONTAL, 'Degradado de lado a lado'), (CIRCULAR, 'Degradado circular'),
-                   (SOLIDO, 'Un solo color')]
+                   (SOLIDO, 'Un solo color'), (IMAGEN, 'Imagen propia')]
+    # Un diseño propio para el panel de color (lo hace la diseñadora). Se ve
+    # recortado para llenar el panel: en el celular es una franja ancha.
+    fondo_imagen = models.FileField(
+        'Imagen de fondo', upload_to='promos/', blank=True,
+        validators=[FileExtensionValidator(['jpg', 'jpeg', 'png', 'webp'])])
+    mostrar_imagen = models.BooleanField('Mostrar la imagen principal', default=True)
     fondo_tipo = models.CharField(max_length=12, choices=TIPOS_FONDO, default=DIAGONAL)
     fondo_puntos = models.BooleanField('Puntitos de adorno', default=True)
     fondo_marco = models.BooleanField('Marco punteado', default=True)

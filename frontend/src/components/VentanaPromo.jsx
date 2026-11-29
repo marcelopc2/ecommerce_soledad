@@ -137,6 +137,7 @@ export default function VentanaPromo() {
         className={[
           'vp-caja', `vp-fondo-${v.fondo_tipo || 'diagonal'}`,
           v.fondo_puntos === false && 'vp-sin-puntos', v.fondo_marco === false && 'vp-sin-marco',
+          v.mostrar_imagen === false && 'vp-sin-imagen',
         ].filter(Boolean).join(' ')}
         role="dialog" aria-modal="true" aria-labelledby="vp-titulo"
         onClick={(e) => e.stopPropagation()}
@@ -144,6 +145,7 @@ export default function VentanaPromo() {
           '--vp-fondo': v.color_fondo, '--vp-fondo2': v.color_fondo2, '--vp-acento': v.color_acento,
           // Cómo la acomodaron en el editor del panel (ver VentanaPromo.css).
           '--vp-img-x': v.imagen_x ?? 0, '--vp-img-y': v.imagen_y ?? 0, '--vp-img-s': v.imagen_escala ?? 1,
+          ...(v.fondo_imagen ? { '--vp-fondo-img': `url("${v.fondo_imagen}")` } : {}),
         }}
       >
         <button ref={cerrarRef} type="button" className="vp-cerrar" aria-label="Cerrar" onClick={cerrar}>×</button>

@@ -46,7 +46,7 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
         fields = ['nombre', 'plantilla', 'etiqueta', 'oferta', 'titulo', 'contenido_html', 'imagen',
                   'cupon', 'mostrar_contador', 'condiciones', 'texto_no',
                   'imagen_x', 'imagen_y', 'imagen_escala', 'stickers',
-                  'fondo_tipo', 'fondo_puntos', 'fondo_marco',
+                  'fondo_tipo', 'fondo_puntos', 'fondo_marco', 'fondo_imagen', 'mostrar_imagen',
                   'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2',
                   'activa', 'desde', 'hasta', 'frecuencia']
         # Los textos se escriben sobre la ventana misma (editor visual en
@@ -144,6 +144,8 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
             self.add_error('boton_url', 'Para el botón llena las dos cosas: el texto y el enlace.')
         if datos.get('desde') and datos.get('hasta') and datos['hasta'] <= datos['desde']:
             self.add_error('hasta', 'Tiene que ser después de «Desde».')
+        if datos.get('fondo_tipo') == VentanaPromo.IMAGEN and not datos.get('fondo_imagen'):
+            self.add_error('fondo_imagen', 'Elegiste «Imagen propia» de fondo: sube la imagen, o elige otro tipo de fondo.')
         if datos.get('mostrar_contador') and not datos.get('hasta'):
             self.add_error('hasta', 'Para la cuenta regresiva pon la fecha «Hasta»: es hasta cuándo cuenta.')
         return datos

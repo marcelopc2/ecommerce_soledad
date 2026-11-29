@@ -264,5 +264,7 @@ class VentanaPromoView(APIView):
             'texto_no': v.texto_no,
             'imagen_x': v.imagen_x, 'imagen_y': v.imagen_y, 'imagen_escala': v.imagen_escala,
             'fondo_tipo': v.fondo_tipo, 'fondo_puntos': v.fondo_puntos, 'fondo_marco': v.fondo_marco,
+            'fondo_imagen': request.build_absolute_uri(v.fondo_imagen.url) if v.fondo_imagen else '',
+            'mostrar_imagen': v.mostrar_imagen,
             'color_fondo': v.color_fondo, 'color_fondo2': v.color_fondo2, 'color_acento': v.color_acento,
         })
