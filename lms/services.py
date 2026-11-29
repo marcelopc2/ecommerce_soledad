@@ -761,7 +761,7 @@ def _grant(order):
         user.set_unusable_password()  # definirá su clave con el link del correo
         user.save()
 
-    membership, _ = Membership.objects.get_or_create(
+    membership, recien_creada = Membership.objects.get_or_create(
         user=user,
         defaults={'expires_at': timezone.now()},
     )
@@ -784,7 +784,16 @@ def _grant(order):
 
     # Se mira ANTES de extender: si estaba vencida, esta compra es una
     # reactivación y el goteo tiene que volver a anclarse (ver reanudar_goteo).
-    venia_vencida = membership.expires_at <= timezone.now() and not membership.sin_vencimiento
+    #
+    # Solo si la membresía YA EXISTÍA. Una recién creada nace con
+    # expires_at = ahora (ver el get_or_create de arriba), así que "vencida"
+    # daba verdadero también en la primera compra: se la trataba como un
+    # regreso y el alumno nuevo recibía 1 modelo al comprar en vez de los
+    # «disponibles al comprar» (la Bienvenida y el modelo 1). Le pasó a todo el
+    # que compró su primer kit entre el 4 y el 29 de noviembre de 2026.
+    venia_vencida = (not recien_creada
+                     and membership.expires_at <= timezone.now()
+                     and not membership.sin_vencimiento)
 
     # Una membresía migrada "sin vencimiento" pasa a funcionar por fecha en
     # cuanto paga por acá: desde ese pago ya somos nosotros los que cobramos, y

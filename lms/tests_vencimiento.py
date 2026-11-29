@@ -226,6 +226,31 @@ class VencimientoYRenovacionTests(TestCase):
         self.assertEqual(acceso[5]['lock_reason'], 'previo',
                          'ya no lo traba la fecha, solo terminar el anterior')
 
+    def test_la_primera_compra_no_es_una_renovacion(self):
+        """Una persona nueva que compra su primer kit recibe los «disponibles al
+        comprar» (acá 3), no 1 solo como quien vuelve tras vencerse. La membresía
+        recién creada nace con expires_at = ahora y eso se confundía con
+        «estaba vencida» (noviembre 2026: 20 compradores nuevos con 1 solo)."""
+        from catalog.models import Product
+        from lms.services import grant_access_for_order
+        from payments.models import Order
+
+        producto = Product.objects.create(
+            name='Kit Inicial', slug='kit-inicial', price=10000, access_months=6)
+        producto.categories.add(self.categoria)
+        orden = Order.objects.create(total_amount=10000, status='PAID', customer_email='nueva@test.cl')
+        orden.products.add(producto)
+        m = grant_access_for_order(orden)
+
+        mc = m.categorias_obtenidas.get()
+        self.assertIsNone(mc.reanudada_en, 'una primera compra no reancla nada')
+        acceso = get_course_access(m)
+        hoy = timezone.localdate()
+        # Los 3 primeros tienen fecha HOY (el 2.º igual espera que termine el
+        # 1.º: esa regla es aparte); el 4.º, en una semana. Con el error, el 2.º
+        # salía «se abre en 7 días».
+        self.assertEqual([a['unlock_date'] for a in acceso[:4]], [hoy, hoy, hoy, hoy + timedelta(days=7)])
+
     def test_una_compra_real_de_renovacion_reancla_el_goteo(self):
         """El camino de verdad: una orden pagada que entra por
         grant_access_for_order. Los tests de arriba llaman a reanudar_goteo a
