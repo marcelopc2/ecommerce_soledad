@@ -905,6 +905,24 @@ class VentanaPromo(models.Model):
     adorno = models.CharField('Adorno', max_length=8, blank=True,
                               help_text='Un emoji que acompaña al título. Ej. 🎄')
 
+    # --- Acomodo (se arrastra en el editor) ---
+    # Medidas relativas al ancho del panel de color, así se ve igual en el
+    # computador y en el celular (en el sitio: unidades cqw, ver VentanaPromo.css).
+    imagen_x = models.FloatField(default=0)        # corrimiento, % del ancho
+    imagen_y = models.FloatField(default=0)
+    imagen_escala = models.FloatField(default=1)   # 1 = tamaño normal
+    adorno_x = models.FloatField(default=8)        # posición, % del ancho / alto
+    adorno_y = models.FloatField(default=6)
+    adorno_tam = models.FloatField(default=12)     # % del ancho
+
+    DIAGONAL, VERTICAL, HORIZONTAL, CIRCULAR, SOLIDO = 'diagonal', 'vertical', 'horizontal', 'circular', 'solido'
+    TIPOS_FONDO = [(DIAGONAL, 'Degradado diagonal'), (VERTICAL, 'Degradado de arriba a abajo'),
+                   (HORIZONTAL, 'Degradado de lado a lado'), (CIRCULAR, 'Degradado circular'),
+                   (SOLIDO, 'Un solo color')]
+    fondo_tipo = models.CharField(max_length=12, choices=TIPOS_FONDO, default=DIAGONAL)
+    fondo_puntos = models.BooleanField('Puntitos de adorno', default=True)
+    fondo_marco = models.BooleanField('Marco punteado', default=True)
+
     # Sube con cada cambio: quien ya la cerró la vuelve a ver si se cambió.
     version = models.PositiveIntegerField(default=1)
     creada = models.DateTimeField(auto_now_add=True)

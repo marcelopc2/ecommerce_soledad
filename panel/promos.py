@@ -42,6 +42,8 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
         model = VentanaPromo
         fields = ['nombre', 'plantilla', 'etiqueta', 'oferta', 'titulo', 'contenido_html', 'imagen',
                   'cupon', 'mostrar_contador', 'condiciones', 'mostrar_sello', 'texto_no',
+                  'imagen_x', 'imagen_y', 'imagen_escala', 'adorno_x', 'adorno_y', 'adorno_tam',
+                  'fondo_tipo', 'fondo_puntos', 'fondo_marco',
                   'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2', 'adorno',
                   'activa', 'desde', 'hasta', 'frecuencia']
         # Los textos se escriben sobre la ventana misma (editor visual en
@@ -52,6 +54,10 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
             'etiqueta': forms.HiddenInput(), 'oferta': forms.HiddenInput(), 'titulo': forms.HiddenInput(),
             'condiciones': forms.HiddenInput(), 'boton_texto': forms.HiddenInput(),
             'cupon': forms.HiddenInput(), 'adorno': forms.HiddenInput(), 'texto_no': forms.HiddenInput(),
+            # El acomodo se arrastra y el tipo de fondo se elige con botones.
+            'imagen_x': forms.HiddenInput(), 'imagen_y': forms.HiddenInput(), 'imagen_escala': forms.HiddenInput(),
+            'adorno_x': forms.HiddenInput(), 'adorno_y': forms.HiddenInput(), 'adorno_tam': forms.HiddenInput(),
+            'fondo_tipo': forms.HiddenInput(),
             'color_fondo': forms.TextInput(attrs={'type': 'color'}),
             'color_fondo2': forms.TextInput(attrs={'type': 'color'}),
             'desde': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
@@ -64,7 +70,29 @@ class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
         for nombre in ('color_fondo', 'color_fondo2'):
             self.fields[nombre].widget.attrs['class'] = 'form-control form-control-color'
         self.fields['desde'].input_formats = ['%Y-%m-%dT%H:%M']
+        for nombre in list(self.LIMITES) + ['fondo_tipo']:
+            self.fields[nombre].required = False   # si no llegan, quedan como venían
         self.fields['hasta'].input_formats = ['%Y-%m-%dT%H:%M']
+
+    # Que nada quede fuera de la ventana aunque llegue un número raro.
+    LIMITES = {'imagen_x': (-60, 60, 0), 'imagen_y': (-60, 60, 0), 'imagen_escala': (0.3, 2.5, 1),
+               'adorno_x': (0, 92, 8), 'adorno_y': (0, 92, 6), 'adorno_tam': (4, 40, 12)}
+
+    def _limitar(self, nombre):
+        bajo, alto, defecto = self.LIMITES[nombre]
+        v = self.cleaned_data.get(nombre)
+        return defecto if v is None else max(bajo, min(alto, v))
+
+    def clean_imagen_x(self): return self._limitar('imagen_x')
+    def clean_imagen_y(self): return self._limitar('imagen_y')
+    def clean_imagen_escala(self): return self._limitar('imagen_escala')
+    def clean_adorno_x(self): return self._limitar('adorno_x')
+    def clean_adorno_y(self): return self._limitar('adorno_y')
+    def clean_adorno_tam(self): return self._limitar('adorno_tam')
+
+    def clean_fondo_tipo(self):
+        tipo = self.cleaned_data.get('fondo_tipo')
+        return tipo if tipo in dict(VentanaPromo.TIPOS_FONDO) else VentanaPromo.DIAGONAL
 
     def clean_contenido_html(self):
         # La misma limpieza que los correos masivos: solo formato.
@@ -125,7 +153,7 @@ def formulario(request, pk=None):
     return render(request, 'panel/promo_form.html', {
         'form': form, 'ventana': ventana, 'plantillas': PLANTILLAS, 'section': 'cfg-promos',
         'url_vista': url_vista(ventana) if ventana else '',
-        'bloques': BLOQUES, 'paletas': PALETAS, 'emojis': EMOJIS,
+        'bloques': BLOQUES, 'paletas': PALETAS, 'emojis': EMOJIS, 'tipos_fondo': VentanaPromo.TIPOS_FONDO,
     })
 
 

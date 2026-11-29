@@ -16,6 +16,14 @@
 
 .vp-caja {
   --vp-fondo: #590599; --vp-fondo2: #2f0053; --vp-acento: #ffcb00;
+  /* Acomodo de la imagen y el adorno (se arrastran en el editor del panel).
+     Medidas relativas al ancho del panel de color (cqw), iguales en computador y celular. */
+  --vp-img-x: 0; --vp-img-y: 0; --vp-img-s: 1;
+  --vp-ad-x: 8; --vp-ad-y: 6; --vp-ad-t: 12;
+  --vp-bg: linear-gradient(150deg, var(--vp-fondo), var(--vp-fondo2));
+  --vp-puntos:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, .22) 0 2px, transparent 3px) 0 0 / 46px 46px,
+    radial-gradient(circle at 70% 60%, rgba(255, 255, 255, .14) 0 1.5px, transparent 2.5px) 0 0 / 34px 34px;
   position: relative; width: 100%; max-width: 820px; max-height: calc(100vh - 32px); overflow: auto;
   display: grid; grid-template-columns: 44% 56%;
   background: #fff; border-radius: 22px;
@@ -37,12 +45,17 @@
 /* ---- Lado visual ---- */
 .vp-visual {
   position: relative; overflow: hidden; min-height: 460px;
-  background:
-    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, .22) 0 2px, transparent 3px) 0 0 / 46px 46px,
-    radial-gradient(circle at 70% 60%, rgba(255, 255, 255, .14) 0 1.5px, transparent 2.5px) 0 0 / 34px 34px,
-    linear-gradient(150deg, var(--vp-fondo), var(--vp-fondo2));
+  container-type: inline-size;
+  background: var(--vp-puntos), var(--vp-bg);
   display: flex; align-items: center; justify-content: center;
 }
+/* Tipos de fondo */
+.vp-fondo-vertical { --vp-bg: linear-gradient(180deg, var(--vp-fondo), var(--vp-fondo2)); }
+.vp-fondo-horizontal { --vp-bg: linear-gradient(90deg, var(--vp-fondo), var(--vp-fondo2)); }
+.vp-fondo-circular { --vp-bg: radial-gradient(circle at 50% 45%, var(--vp-fondo) 0%, var(--vp-fondo2) 85%); }
+.vp-fondo-solido { --vp-bg: linear-gradient(var(--vp-fondo), var(--vp-fondo)); }
+.vp-sin-puntos { --vp-puntos: linear-gradient(transparent, transparent); }
+.vp-sin-marco .vp-visual::before { display: none; }
 .vp-visual::before {           /* el marco punteado de adentro */
   content: ''; position: absolute; inset: 12px;
   border: 2px dashed rgba(255, 255, 255, .45); border-radius: 14px; pointer-events: none;
@@ -53,12 +66,15 @@
 }
 .vp-imagen {
   position: relative; z-index: 1; width: 78%; max-height: 72%; object-fit: contain;
+  translate: calc(var(--vp-img-x) * 1cqw) calc(var(--vp-img-y) * 1cqw);
+  scale: var(--vp-img-s);
   filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .35));
   animation: vp-flota 5s ease-in-out infinite;
 }
 .vp-adorno {
-  position: absolute; z-index: 2; top: 26px; left: 28px;
-  font-size: 46px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
+  position: absolute; z-index: 2;
+  left: calc(var(--vp-ad-x) * 1%); top: calc(var(--vp-ad-y) * 1%);
+  font-size: calc(var(--vp-ad-t) * 1cqw); line-height: 1; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .3));
   transform: rotate(-10deg);
 }
 .vp-sello {
@@ -129,7 +145,6 @@
   .vp-caja { grid-template-columns: 1fr; max-width: 440px; }
   .vp-visual { min-height: 190px; }
   .vp-imagen { width: 46%; max-height: 160px; }
-  .vp-adorno { font-size: 34px; top: 20px; left: 22px; }
   .vp-sello { font-size: 17px; bottom: 18px; padding: 7px 16px; }
   .vp-contenido { padding: 24px 22px 22px; }
   .vp-oferta { font-size: 44px; }

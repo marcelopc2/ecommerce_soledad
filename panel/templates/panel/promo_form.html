@@ -66,14 +66,17 @@
           <div class="vp-caja" data-ed="vp">
             <span class="vp-cerrar" aria-hidden="true">×</span>
             <div class="vp-visual">
-              <button type="button" class="vp-adorno ed-adorno" id="ed-adorno-btn" title="Cambiar el adorno"></button>
-              <img class="vp-imagen ed-clic" id="vp-imagen" alt="" title="Clic para cambiar la imagen"
+              <button type="button" class="vp-adorno ed-adorno ed-arrastra" id="ed-adorno-btn" title="Arrástralo para moverlo · clic para cambiarlo"></button>
+              <img class="vp-imagen ed-arrastra" id="vp-imagen" alt="" title="Arrástrala para moverla" draggable="false"
                    src="{% if ventana.imagen %}{{ ventana.imagen.url }}{% else %}{% static 'panel/promo-bloques.png' %}{% endif %}"
                    data-defecto="{% static 'panel/promo-bloques.png' %}">
               <span class="vp-sello" data-bloque="sello"></span>
               <div class="ed-imagen-acciones">
-                <button type="button" class="ed-chip" id="ed-imagen-cambiar"><i class="bi bi-image"></i> Cambiar imagen</button>
+                <button type="button" class="ed-chip" id="ed-imagen-cambiar"><i class="bi bi-image"></i> Cambiar</button>
                 <button type="button" class="ed-chip" id="ed-imagen-bloques" title="Volver a los bloques de Ingenio Blocks"><i class="bi bi-bricks"></i></button>
+                <label class="ed-chip ed-tamano" title="Tamaño de la imagen"><i class="bi bi-arrows-angle-expand"></i>
+                  <input type="range" id="ed-imagen-tam" min="0.3" max="2.5" step="0.05"></label>
+                <button type="button" class="ed-chip" id="ed-imagen-centrar" title="Volver al centro y al tamaño normal"><i class="bi bi-bullseye"></i></button>
               </div>
             </div>
             <div class="vp-contenido">
@@ -102,9 +105,10 @@
           <button type="button" data-emoji="{{ e }}">{{ e }}</button>
         {% endfor %}
         <button type="button" data-emoji="" class="ed-emojis-nada">Sin adorno</button>
+        <label class="ed-emojis-tam">Tamaño <input type="range" id="ed-adorno-tam" min="4" max="40" step="0.5"></label>
       </div>
       <p class="pnl-campo-ayuda mb-0 mt-2">
-        Selecciona una parte del texto largo para ponerle negrita, color o un link. La cuenta regresiva corre hasta la fecha «Hasta».
+        Arrastra la imagen y el adorno para acomodarlos. Selecciona una parte del texto largo para ponerle negrita, color o un link.
         {% if not url_vista %}Al guardar aparece «Ver en la portada», para verla en la página de verdad.{% endif %}
       </p>
     </div>
@@ -135,7 +139,13 @@
       </div></div>
 
       <div class="pnl-card"><div class="card-pad">
-        <div class="form-section-title"><i class="bi bi-palette"></i> Colores</div>
+        <div class="form-section-title"><i class="bi bi-palette"></i> Fondo</div>
+        <div class="ed-tipos" role="group" aria-label="Tipo de fondo">
+          {% for clave, nombre in tipos_fondo %}
+            <button type="button" class="ed-tipo" data-tipo="{{ clave }}" title="{{ nombre }}"><span></span></button>
+          {% endfor %}
+        </div>
+        <div class="cell-sub mb-2" id="ed-tipo-nombre"></div>
         <div class="ed-paletas" id="ed-paletas">
           {% for p in paletas %}
             <button type="button" class="ed-paleta" data-c1="{{ p.0 }}" data-c2="{{ p.1 }}" title="{{ p.2 }}"
@@ -143,9 +153,13 @@
           {% endfor %}
         </div>
         <div class="d-flex gap-3 mt-2 align-items-center">
-          {{ form.color_fondo }}{{ form.color_fondo2 }}
-          <span class="cell-sub">o elige los tuyos</span>
+          <label class="ed-color" title="Color principal">{{ form.color_fondo }}<span>Color 1</span></label>
+          <label class="ed-color" id="ed-color2" title="Segundo color del degradado">{{ form.color_fondo2 }}<span>Color 2</span></label>
         </div>
+        <div class="form-check form-switch mt-3 mb-1">{{ form.fondo_puntos }}
+          <label class="form-check-label" for="{{ form.fondo_puntos.id_for_label }}">Puntitos de adorno</label></div>
+        <div class="form-check form-switch mb-0">{{ form.fondo_marco }}
+          <label class="form-check-label" for="{{ form.fondo_marco.id_for_label }}">Marco punteado</label></div>
       </div></div>
 
       <div class="pnl-card" id="ed-destino"><div class="card-pad">
@@ -200,6 +214,19 @@
   .ed-paletas { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
   .ed-paleta { aspect-ratio:1; border-radius:10px; border:2px solid #fff; box-shadow:0 0 0 1px #e2dcea; cursor:pointer; }
   .ed-paleta.activa { box-shadow:0 0 0 2px #8200db; }
+  .ed-tipos { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:4px; }
+  .ed-tipo { aspect-ratio:1; border-radius:10px; border:1.5px solid #e2dcea; background:#fff; padding:4px; cursor:pointer; }
+  .ed-tipo span { display:block; width:100%; height:100%; border-radius:7px; }
+  .ed-tipo.activa { border-color:#8200db; box-shadow:0 0 0 2px rgba(130,0,219,.18); }
+  .ed-color { display:flex; align-items:center; gap:6px; font-size:12.5px; color:#6b6178; margin:0; cursor:pointer; }
+  .ed-color input { width:38px; height:38px; padding:2px; }
+  .vp-muestra .ed-arrastra { cursor:grab; touch-action:none; user-select:none; }
+  .vp-muestra .ed-arrastra.arrastrando { cursor:grabbing; outline:2px solid rgba(255,255,255,.85); outline-offset:4px; border-radius:8px; }
+  .vp-muestra .vp-visual:hover .vp-imagen.ed-arrastra:not(.arrastrando) { outline:2px dashed rgba(255,255,255,.6); outline-offset:6px; border-radius:8px; }
+  .ed-tamano { display:flex; align-items:center; gap:6px; }
+  .ed-tamano input { width:90px; accent-color:#8200db; }
+  .ed-emojis-tam { grid-column:1 / -1; display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:#6b6178; margin:4px 0 0; }
+  .ed-emojis-tam input { flex:1; accent-color:#8200db; }
 
   /* El fondo oscuro de la portada detrás; la ventana a su tamaño real, achicada para que quepa. */
   .vp-muestra { background:#1d1530; border-radius:16px; padding:28px 20px; overflow:hidden; }
@@ -360,16 +387,39 @@
     }
     setInterval(contar, 1000); contar()
 
-    // ---------- Colores ----------
+    // ---------- Fondo: colores, tipo, puntitos y marco ----------
+    var TIPOS = { diagonal: 'Degradado diagonal', vertical: 'Degradado de arriba a abajo',
+                  horizontal: 'Degradado de lado a lado', circular: 'Degradado circular', solido: 'Un solo color' }
+    function muestraDe(tipo, c1, c2) {
+      return { diagonal: 'linear-gradient(150deg,' + c1 + ',' + c2 + ')', vertical: 'linear-gradient(180deg,' + c1 + ',' + c2 + ')',
+               horizontal: 'linear-gradient(90deg,' + c1 + ',' + c2 + ')', circular: 'radial-gradient(circle,' + c1 + ',' + c2 + ')',
+               solido: c1 }[tipo]
+    }
     function pintarColores() {
-      vp.style.setProperty('--vp-fondo', campo('color_fondo').value)
-      vp.style.setProperty('--vp-fondo2', campo('color_fondo2').value)
+      var c1 = campo('color_fondo').value, c2 = campo('color_fondo2').value
+      var tipo = campo('fondo_tipo').value || 'diagonal'
+      vp.style.setProperty('--vp-fondo', c1)
+      vp.style.setProperty('--vp-fondo2', c2)
+      Object.keys(TIPOS).forEach(function (k) { vp.classList.toggle('vp-fondo-' + k, k === tipo) })
+      vp.classList.toggle('vp-sin-puntos', !campo('fondo_puntos').checked)
+      vp.classList.toggle('vp-sin-marco', !campo('fondo_marco').checked)
+      document.querySelectorAll('.ed-tipo').forEach(function (b) {
+        b.classList.toggle('activa', b.dataset.tipo === tipo)
+        b.querySelector('span').style.background = muestraDe(b.dataset.tipo, c1, c2)
+      })
+      $('ed-tipo-nombre').textContent = TIPOS[tipo]
+      $('ed-color2').style.visibility = tipo === 'solido' ? 'hidden' : ''
       document.querySelectorAll('.ed-paleta').forEach(function (p) {
-        p.classList.toggle('activa', p.dataset.c1 === campo('color_fondo').value && p.dataset.c2 === campo('color_fondo2').value)
+        p.classList.toggle('activa', p.dataset.c1 === c1 && p.dataset.c2 === c2)
       })
     }
     campo('color_fondo').addEventListener('input', pintarColores)
     campo('color_fondo2').addEventListener('input', pintarColores)
+    campo('fondo_puntos').addEventListener('change', pintarColores)
+    campo('fondo_marco').addEventListener('change', pintarColores)
+    document.querySelectorAll('.ed-tipo').forEach(function (b) {
+      b.addEventListener('click', function () { campo('fondo_tipo').value = b.dataset.tipo; pintarColores() })
+    })
     document.querySelectorAll('.ed-paleta').forEach(function (p) {
       p.addEventListener('click', function () {
         campo('color_fondo').value = p.dataset.c1; campo('color_fondo2').value = p.dataset.c2; pintarColores()
@@ -379,8 +429,65 @@
     // ---------- Imagen ----------
     var img = $('vp-imagen'), entrada = $('ed-imagen-input'), quitar = $('ed-imagen-quitar')
     function elegirImagen() { entrada.click() }
-    img.addEventListener('click', elegirImagen)
     $('ed-imagen-cambiar').addEventListener('click', elegirImagen)
+
+    // ---------- Acomodo: la imagen y el adorno se arrastran ----------
+    // Todo se guarda relativo al ancho del panel de color (como lo dibuja el
+    // sitio), así queda igual en el computador y en el celular.
+    var visual = vp.querySelector('.vp-visual')
+    function num(n, d) { var v = parseFloat(campo(n).value); return isNaN(v) ? d : v }
+    function pintarAcomodo() {
+      vp.style.setProperty('--vp-img-x', num('imagen_x', 0))
+      vp.style.setProperty('--vp-img-y', num('imagen_y', 0))
+      vp.style.setProperty('--vp-img-s', num('imagen_escala', 1))
+      vp.style.setProperty('--vp-ad-x', num('adorno_x', 8))
+      vp.style.setProperty('--vp-ad-y', num('adorno_y', 6))
+      vp.style.setProperty('--vp-ad-t', num('adorno_tam', 12))
+      $('ed-imagen-tam').value = num('imagen_escala', 1)
+      $('ed-adorno-tam').value = num('adorno_tam', 12)
+    }
+    function limitar(v, a, b) { return Math.max(a, Math.min(b, v)) }
+    function redondear(v) { return Math.round(v * 10) / 10 }
+
+    // El lienzo se ve achicado, pero getBoundingClientRect ya da el tamaño en
+    // pantalla, así que mover el mouse un 10% del panel lo corre un 10%.
+    function arrastrable(el, alMover) {
+      var inicio = null
+      el.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return
+        e.preventDefault()
+        var caja = visual.getBoundingClientRect()
+        inicio = { x: e.clientX, y: e.clientY, ancho: caja.width, alto: caja.height, movio: false,
+                   ix: num('imagen_x', 0), iy: num('imagen_y', 0), ax: num('adorno_x', 8), ay: num('adorno_y', 6) }
+        el.setPointerCapture(e.pointerId)
+      })
+      el.addEventListener('pointermove', function (e) {
+        if (!inicio) return
+        var dx = e.clientX - inicio.x, dy = e.clientY - inicio.y
+        if (!inicio.movio && Math.abs(dx) + Math.abs(dy) < 4) return
+        inicio.movio = true
+        el.classList.add('arrastrando')
+        alMover(inicio, dx, dy)
+        pintarAcomodo()
+      })
+      function soltar() {
+        if (!inicio) return
+        el.classList.remove('arrastrando')
+        el.dataset.recienMovido = inicio.movio ? '1' : ''
+        inicio = null
+      }
+      el.addEventListener('pointerup', soltar)
+      el.addEventListener('pointercancel', soltar)
+    }
+    // Imagen: corrimiento en % del ancho del panel (cqw en el sitio).
+    arrastrable(img, function (i, dx, dy) {
+      campo('imagen_x').value = redondear(limitar(i.ix + dx / i.ancho * 100, -60, 60))
+      campo('imagen_y').value = redondear(limitar(i.iy + dy / i.ancho * 100, -60, 60))
+    })
+    $('ed-imagen-tam').addEventListener('input', function () { campo('imagen_escala').value = this.value; pintarAcomodo() })
+    $('ed-imagen-centrar').addEventListener('click', function () {
+      campo('imagen_x').value = 0; campo('imagen_y').value = 0; campo('imagen_escala').value = 1; pintarAcomodo()
+    })
     entrada.addEventListener('change', function () {
       var f = entrada.files && entrada.files[0]
       if (!f) return
@@ -397,8 +504,16 @@
     // ---------- Adorno ----------
     var emojis = $('ed-emojis'), adornoBtn = $('ed-adorno-btn')
     function pintarAdorno() { adornoBtn.textContent = campo('adorno').value }
+    // Adorno: posición en % del panel. Arrastrarlo lo mueve; un clic sin mover abre los emojis.
+    arrastrable(adornoBtn, function (i, dx, dy) {
+      campo('adorno_x').value = redondear(limitar(i.ax + dx / i.ancho * 100, 0, 92))
+      campo('adorno_y').value = redondear(limitar(i.ay + dy / i.alto * 100, 0, 92))
+    })
+    $('ed-adorno-tam').addEventListener('input', function () { campo('adorno_tam').value = this.value; pintarAcomodo() })
+    $('ed-adorno-tam').addEventListener('click', function (e) { e.stopPropagation() })
     adornoBtn.addEventListener('click', function (e) {
       e.stopPropagation()
+      if (adornoBtn.dataset.recienMovido) { adornoBtn.dataset.recienMovido = ''; return }
       var r = adornoBtn.getBoundingClientRect(), base = emojis.parentElement.getBoundingClientRect()
       emojis.style.left = (r.left - base.left) + 'px'
       emojis.style.top = (r.bottom - base.top + 8) + 'px'
@@ -471,7 +586,7 @@
       ajustar()
     }
 
-    pintarColores(); pintarAdorno(); pintarDestino(); sello()
+    pintarColores(); pintarAdorno(); pintarDestino(); pintarAcomodo(); sello()
     if (window.Quill) iniciarQuill()
     else {
       var s = document.createElement('script')

@@ -151,3 +151,36 @@ class OfertaYVistaPreviaTests(TestCase):
         sitio = (base / 'frontend/src/components/VentanaPromo.css').read_text(encoding='utf-8')
         panel = (base / 'panel/static/panel/ventana-promo.css').read_text(encoding='utf-8')
         self.assertEqual(sitio, panel, 'Copia frontend/src/components/VentanaPromo.css a panel/static/panel/ventana-promo.css')
+
+
+class AcomodoYFondoTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user(username='m@ib.cl', email='m@ib.cl', is_staff=True))
+
+    def test_guarda_el_acomodo_y_el_fondo_dentro_de_limites(self):
+        self.client.post(reverse('panel:promo_nueva'), {
+            'nombre': 'X', 'titulo': 'T', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d', 'frecuencia': 'dia',
+            'imagen_x': '12.5', 'imagen_y': '999', 'imagen_escala': '1.4', 'adorno_x': '50', 'adorno_y': '-5',
+            'adorno_tam': '20', 'fondo_tipo': 'solido', 'fondo_puntos': '', 'fondo_marco': 'on'})
+        v = VentanaPromo.objects.get()
+        self.assertEqual((v.imagen_x, v.imagen_y, v.imagen_escala), (12.5, 60, 1.4))
+        self.assertEqual((v.adorno_x, v.adorno_y, v.adorno_tam), (50, 0, 20))
+        self.assertEqual(v.fondo_tipo, 'solido')
+        self.assertFalse(v.fondo_puntos)
+        self.assertTrue(v.fondo_marco)
+        v.activa = True
+        v.save()
+        r = self.client.get('/api/catalog/ventana/').json()
+        self.assertEqual((r['fondo_tipo'], r['imagen_y'], r['adorno_tam']), ('solido', 60, 20))
+
+    def test_un_tipo_de_fondo_raro_no_se_guarda(self):
+        r = self.client.post(reverse('panel:promo_nueva'), {
+            'nombre': 'X', 'titulo': 'T', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d',
+            'frecuencia': 'dia', 'fondo_tipo': '<script>'})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(VentanaPromo.objects.exists())
+
+    def test_sin_tipo_de_fondo_queda_el_diagonal(self):
+        self.client.post(reverse('panel:promo_nueva'), {
+            'nombre': 'X', 'titulo': 'T', 'color_fondo': '#b91c1c', 'color_fondo2': '#14532d', 'frecuencia': 'dia'})
+        self.assertEqual(VentanaPromo.objects.get().fondo_tipo, 'diagonal')

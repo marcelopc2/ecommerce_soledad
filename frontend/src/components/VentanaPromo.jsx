@@ -134,10 +134,18 @@ export default function VentanaPromo() {
   return createPortal(
     <div className="vp-fondo" onClick={cerrar} role="presentation">
       <div
-        className="vp-caja"
+        className={[
+          'vp-caja', `vp-fondo-${v.fondo_tipo || 'diagonal'}`,
+          v.fondo_puntos === false && 'vp-sin-puntos', v.fondo_marco === false && 'vp-sin-marco',
+        ].filter(Boolean).join(' ')}
         role="dialog" aria-modal="true" aria-labelledby="vp-titulo"
         onClick={(e) => e.stopPropagation()}
-        style={{ '--vp-fondo': v.color_fondo, '--vp-fondo2': v.color_fondo2, '--vp-acento': v.color_acento }}
+        style={{
+          '--vp-fondo': v.color_fondo, '--vp-fondo2': v.color_fondo2, '--vp-acento': v.color_acento,
+          // Cómo la acomodaron en el editor del panel (ver VentanaPromo.css).
+          '--vp-img-x': v.imagen_x ?? 0, '--vp-img-y': v.imagen_y ?? 0, '--vp-img-s': v.imagen_escala ?? 1,
+          '--vp-ad-x': v.adorno_x ?? 8, '--vp-ad-y': v.adorno_y ?? 6, '--vp-ad-t': v.adorno_tam ?? 12,
+        }}
       >
         <button ref={cerrarRef} type="button" className="vp-cerrar" aria-label="Cerrar" onClick={cerrar}>×</button>
 
