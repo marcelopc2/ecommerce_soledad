@@ -98,7 +98,7 @@ class AvanceManualTests(VistaAulaTests):
     def test_botones_en_la_pagina(self):
         r = self.client.get(reverse('panel:membership_aula', args=[self.m.pk]))
         self.assertContains(r, 'Quitar avance')
-        self.assertContains(r, 'Hasta aquí')
+        self.assertContains(r, 'Marcar terminado este y los anteriores')
         self.assertContains(r, 'value="desbloquear_hasta"')
         self.assertContains(r, '4. 004 - Modelo 4')
 
@@ -111,7 +111,7 @@ class AvanceManualTests(VistaAulaTests):
         self._post(self.cursos[3], 'desbloquear')
         self.assertEqual(self._abiertos(), [True, True, False, True])
         r = self.client.get(reverse('panel:membership_aula', args=[self.m.pk]))
-        self.assertContains(r, 'Desbloqueado a mano')
+        self.assertContains(r, 'lo abrió el equipo')
         self.assertContains(r, 'Volver a bloquear')
         self._post(self.cursos[3], 'bloquear')
         self.assertEqual(self._abiertos(), [True, True, False, False])
@@ -164,7 +164,7 @@ class AvisarPorCorreoTests(VistaAulaTests):
         self.assertEqual(mail.outbox[0].to, ['a@b.cl'])
         self.assertIn('Modelo 4', mail.outbox[0].body)
         r = self.client.get(reverse('panel:membership_aula', args=[self.m.pk]))
-        self.assertContains(r, 'Avisado por correo el')
+        self.assertContains(r, 'Se le avisó por correo el')
 
     def test_no_avisa_de_un_modelo_cerrado(self):
         self._post(self.cursos[3], 'avisar')     # sigue bloqueado

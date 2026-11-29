@@ -1,0 +1,10 @@
+{# Una opción del menú «Opciones» de cada modelo en el Avance del alumno (ver membership_avance). #}
+<form method="post" action="{% url 'panel:membership_avance' m.pk %}" hx-confirm="{{ aviso }} ({{ c.title }})">
+  {% csrf_token %}
+  <input type="hidden" name="curso" value="{{ c.pk }}">
+  <input type="hidden" name="accion" value="{{ accion }}">
+  <button type="submit" class="dropdown-item rounded opcion-avance{% if peligro %} text-danger{% endif %}">
+    <i class="bi {{ icono }}"></i>
+    <span><strong>{{ texto }}</strong><small>{{ explica }}</small></span>
+  </button>
+</form>

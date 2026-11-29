@@ -32,8 +32,18 @@
   .aula-card .barra { height:7px; background:#f0eaf8; border-radius:9px; margin-top:10px; overflow:hidden; }
   .aula-card .barra i { display:block; height:100%; background:#8200db; }
   .aula-card .nota { font-size:12.5px; color:#6b6178; margin-top:8px; }
-  .aula-card .acciones { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
-  .aula-card .acciones .btn { font-size:12px; padding:3px 9px; }
+  .aula-card .estado { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700;
+    border-radius:99px; padding:3px 10px; margin-top:8px; }
+  .aula-card .estado.terminado { background:#e3f6ea; color:#15803d; }
+  .aula-card .estado.abierto { background:#f1e6fd; color:#6d0fbf; }
+  .aula-card .estado.bloqueado { background:#f1eef5; color:#6b6178; }
+  .aula-card .porque { font-size:12.5px; color:#6b6178; margin-top:6px; line-height:1.4; }
+  .aula-card .porque b { color:#2f0053; font-weight:600; }
+  .aula-card .acciones { margin-top:12px; }
+  .opcion-avance { display:flex; gap:10px; align-items:flex-start; white-space:normal; padding:8px 10px; }
+  .opcion-avance i { font-size:16px; margin-top:1px; }
+  .opcion-avance strong { display:block; font-size:13px; }
+  .opcion-avance small { display:block; font-size:11.5px; color:#8a8095; line-height:1.35; }
   .aula-card.diploma .portada { background:linear-gradient(135deg,#ffcb00,#f0b100); font-size:46px; color:#fff; }
   .aula-card.diploma.bloqueado .portada { background:#e9e4ef; color:#b9b0c4; filter:none; }
 </style>
@@ -70,21 +80,21 @@
 
 <p class="pnl-campo-ayuda mb-3">
   <i class="bi bi-info-circle"></i>
-  ¿Se perdió avance al traspasar la cuenta? Usa los botones de cada modelo. «Hasta aquí» marca como
-  terminado ese modelo y todos los anteriores; «Desbloquear» lo abre ya, sin esperar su fecha ni que
-  termine el anterior. Al alumno no le llega ningún correo, salvo que aprietes «Avisar por correo» en un modelo abierto. Si su acceso vence, lo desbloqueado se
-  cierra igual que el resto.
+  Cada modelo dice si está abierto o bloqueado y por qué. Un modelo se abre cuando <b>le toca por
+  calendario</b> (uno por semana desde la compra) <b>y</b> el alumno <b>terminó el anterior</b>. Para
+  corregir algo usa «Opciones» en el modelo. Nada de esto le manda correos al alumno, salvo «Avisarle
+  por correo». Si su acceso vence, lo desbloqueado se cierra igual que el resto.
 </p>
 
 {# Incluye los modelos que el alumno todavía no ve: si venía en el 20, no hay tarjeta del 20. #}
 <form method="post" action="{% url 'panel:membership_avance' m.pk %}" class="d-flex gap-2 align-items-center flex-wrap mb-4"
       hx-confirm="¿Aplicarlo al modelo elegido y a todos los anteriores?">
   {% csrf_token %}
-  <select name="accion" class="form-select form-select-sm" style="max-width:220px" aria-label="Qué hacer">
-    <option value="hasta">Marcar terminados</option>
-    <option value="desbloquear_hasta">Desbloquear</option>
+  <select name="accion" class="form-select form-select-sm" style="max-width:270px" aria-label="Qué hacer">
+    <option value="hasta">Marcar como terminados todos</option>
+    <option value="desbloquear_hasta">Desbloquear todos</option>
   </select>
-  <label class="form-label mb-0 fw-semibold" for="avance-hasta">hasta</label>
+  <label class="form-label mb-0 fw-semibold" for="avance-hasta">hasta el modelo</label>
   <select name="curso" id="avance-hasta" class="form-select form-select-sm" style="max-width:340px" required>
     <option value="">Elige un modelo…</option>
     {% for c in cursos %}<option value="{{ c.pk }}">{{ forloop.counter }}. {{ c.title }}</option>{% endfor %}
@@ -101,46 +111,59 @@
         {% if not t.unlocked %}<div class="candado"><i class="bi bi-lock-fill"></i></div>{% endif %}
         <div class="cuerpo">
           <div class="titulo">{{ c.title }}</div>
-          {% if c.pk in a_mano and not t.completed %}
-            <span class="badge-soft blue mt-2">Desbloqueado a mano</span>
-          {% endif %}
+
+          {# Estado y POR QUÉ: abierto desde la compra, por calendario o a mano; cerrado por fecha o porque falta el anterior. #}
           {% if t.completed %}
-            <span class="badge-soft green mt-2">Terminado</span>
+            <span class="estado terminado"><i class="bi bi-check-circle-fill"></i> Terminado</span>
+            {% if t.terminado_en %}<div class="porque">El {{ t.terminado_en|date:'d-m-Y' }}</div>{% endif %}
           {% elif t.unlocked %}
+            <span class="estado abierto"><i class="bi bi-unlock-fill"></i> Abierto</span>
+            <div class="porque">
+              {% if c.pk in a_mano %}<b>A mano</b>: lo abrió el equipo.
+              {% elif t.unlock_date and inicio_cal and t.unlock_date <= inicio_cal %}<b>Desde la compra</b> ({{ t.unlock_date|date:'d-m-Y' }}).
+              {% elif t.unlock_date %}<b>Por calendario</b>: le tocó el {{ t.unlock_date|date:'d-m-Y' }}.
+              {% endif %}
+            </div>
             <div class="barra"><i style="width:{{ t.pct }}%"></i></div>
-            <div class="nota">{{ t.done }} de {{ t.total }} pasos · {{ t.pct }}%</div>
-          {% elif t.lock_reason == 'vencida' %}
-            <div class="nota">Cerrado: su acceso venció</div>
-          {% elif t.lock_reason == 'previo' and t.required_course %}
-            <div class="nota">Termina «{{ t.required_course.title }}» para desbloquear</div>
-          {% elif t.lock_reason == 'fecha' and t.unlock_date %}
-            <div class="nota">Se abre el {{ t.unlock_date|date:'d-m-Y' }}</div>
+            <div class="porque">Lleva {{ t.done }} de {{ t.total }} pasos ({{ t.pct }}%)</div>
           {% else %}
-            <div class="nota">Bloqueado</div>
+            <span class="estado bloqueado"><i class="bi bi-lock-fill"></i> Bloqueado</span>
+            <div class="porque">
+              {% if t.lock_reason == 'vencida' %}Su acceso venció.
+              {% elif t.lock_reason == 'previo' and t.unlock_date and t.unlock_date > hoy %}
+                <b>Por calendario</b>: se abre el {{ t.unlock_date|date:'d-m-Y' }}, y además tiene que terminar «{{ t.required_course.title }}».
+              {% elif t.lock_reason == 'previo' %}
+                Por fecha ya le tocó. <b>Falta que termine</b> «{{ t.required_course.title }}».
+              {% elif t.unlock_date %}<b>Por calendario</b>: se abre el {{ t.unlock_date|date:'d-m-Y' }}.
+              {% endif %}
+            </div>
           {% endif %}
-          <div class="acciones">
-            {% if t.completed %}
-              {% include 'panel/partials/avance_boton.html' with accion='quitar' texto='Quitar avance' estilo='btn-danger-soft' aviso='¿Quitar el avance de este modelo? Queda como si nunca lo hubiera empezado.' %}
-            {% else %}
-              {% include 'panel/partials/avance_boton.html' with accion='terminar' texto='Terminado' estilo='btn-ghost' aviso='¿Marcar este modelo como terminado?' %}
-              {% if not forloop.first %}
-                {% include 'panel/partials/avance_boton.html' with accion='hasta' texto='Hasta aquí' estilo='btn-ghost' aviso='¿Marcar como terminados este modelo y todos los anteriores?' %}
+          {% if t.avisado_en %}
+            <div class="porque"><i class="bi bi-envelope-check"></i> Se le avisó por correo el {{ t.avisado_en|date:'d-m-Y' }}</div>
+          {% endif %}
+
+          <div class="acciones dropdown">
+            <button class="btn btn-sm btn-ghost dropdown-toggle w-100" type="button" data-bs-toggle="dropdown"
+                    data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">Opciones</button>
+            <div class="dropdown-menu p-2" style="min-width:290px">
+              {% if t.completed %}
+                {% include 'panel/partials/avance_opcion.html' with accion='quitar' icono='bi-arrow-counterclockwise' peligro=True texto='Quitar avance' explica='Queda como si nunca lo hubiera empezado.' aviso='¿Quitar el avance de este modelo?' %}
+              {% else %}
+                {% include 'panel/partials/avance_opcion.html' with accion='terminar' icono='bi-check2' texto='Marcar como terminado' explica='Si lo armó pero no quedó registrado. Después sigue el calendario normal.' aviso='¿Marcar este modelo como terminado?' %}
+                {% if not forloop.first %}
+                  {% include 'panel/partials/avance_opcion.html' with accion='hasta' icono='bi-check2-all' texto='Marcar terminado este y los anteriores' explica='Para ponerlo al día de una vez, por ejemplo si perdió avance al traspasar su cuenta.' aviso='¿Marcar como terminados este modelo y todos los anteriores?' %}
+                {% endif %}
+                {% if not t.unlocked %}
+                  {% include 'panel/partials/avance_opcion.html' with accion='desbloquear' icono='bi-unlock' texto='Desbloquear ahora' explica='Lo abre ya, sin esperar la fecha ni que termine el anterior. No le avisa.' aviso='¿Desbloquear este modelo ya?' %}
+                {% elif c.pk in a_mano %}
+                  {% include 'panel/partials/avance_opcion.html' with accion='bloquear' icono='bi-lock' peligro=True texto='Volver a bloquear' explica='Deshace el desbloqueo a mano: se abrirá cuando le toque.' aviso='¿Volver a bloquear este modelo?' %}
+                {% endif %}
+                {% if t.unlocked and not t.avisado_en %}
+                  <div class="dropdown-divider"></div>
+                  {% include 'panel/partials/avance_opcion.html' with accion='avisar' icono='bi-envelope' texto='Avisarle por correo' explica='Le manda ahora el correo «Se desbloqueó un modelo nuevo» con este modelo.' aviso='¿Mandarle el correo «Se desbloqueó un modelo nuevo»? Le llega ahora mismo' %}
+                {% endif %}
               {% endif %}
-              {% if not t.unlocked %}
-                {% include 'panel/partials/avance_boton.html' with accion='desbloquear' texto='Desbloquear' estilo='btn-brand' aviso='¿Desbloquear este modelo ya, sin esperar su fecha?' %}
-              {% elif c.pk in a_mano %}
-                {% include 'panel/partials/avance_boton.html' with accion='bloquear' texto='Volver a bloquear' estilo='btn-danger-soft' aviso='¿Volver a bloquear este modelo? Se abrirá cuando le toque según su calendario.' %}
-              {% endif %}
-              {% if t.unlocked %}
-                {% with enviado=t.avisado_en %}
-                  {% if enviado %}
-                    <div class="nota w-100"><i class="bi bi-envelope-check"></i> Avisado por correo el {{ enviado|date:'d-m-Y' }}</div>
-                  {% else %}
-                    {% include 'panel/partials/avance_boton.html' with accion='avisar' texto='Avisar por correo' estilo='btn-ghost' aviso='¿Mandarle el correo «Se desbloqueó un modelo nuevo»? Le llega a su correo ahora mismo' %}
-                  {% endif %}
-                {% endwith %}
-              {% endif %}
-            {% endif %}
+            </div>
           </div>
         </div>
       </div>

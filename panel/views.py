@@ -3190,9 +3190,14 @@ def membership_aula(request, pk):
     # Cuándo se le mandó DE VERDAD el correo de cada modelo, para no repetirlo.
     avisados = dict(m.unlock_notices.filter(correo_enviado_en__isnull=False)
                     .values_list('course_id', 'correo_enviado_en'))
+    from lms.models import CourseProgress
+    terminados_en = dict(CourseProgress.objects.filter(membership=m).values_list('course_id', 'completed_at'))
     for t in tarjetas:
         if t['type'] == 'course':
             t['avisado_en'] = avisados.get(t['course'].pk)
+            t['terminado_en'] = terminados_en.get(t['course'].pk)
+    # El día en que partió su calendario: lo que se abre ese día es «desde la compra».
+    inicios = [mc.inicio_del_calendario for mc in m.categorias_obtenidas.all()]
     return render(request, 'panel/membership_aula.html', {
         'm': m,
         'tarjetas': tarjetas,
@@ -3207,6 +3212,7 @@ def membership_aula(request, pk):
         'a_mano': set(m.desbloqueados_a_mano.values_list('id', flat=True)),
 
         'hoy': timezone.localdate(),
+        'inicio_cal': min(inicios) if inicios else None,
         'section': 'memberships',
     })
 
