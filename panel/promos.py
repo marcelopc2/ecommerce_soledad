@@ -18,17 +18,40 @@ from .views import staff_required
 COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
 SAL_VISTA = 'ventana-promo-vista'
 
+#: Los interruptores de «Qué se muestra» del editor (ver promo_form.html).
+BLOQUES = [
+    ('etiqueta', 'Etiqueta'), ('oferta', 'Oferta en grande'), ('sello', 'Sello sobre la imagen'),
+    ('texto', 'Texto'), ('contador', 'Cuenta regresiva'), ('cupon', 'Cupón para copiar'),
+    ('boton', 'Botón de compra'), ('no', 'Botón «No, gracias»'), ('condiciones', 'Letra chica'),
+]
+#: Los adornos para elegir con un clic.
+EMOJIS = '🎄 🎅 🎁 ⭐ 🎆 🥂 🎒 📚 ✏️ 🐣 🐰 🌷 ❄️ ⛄ 🇨🇱 🪁 🎃 👻 🦇 ⚡ 🔥 💜 🧱 🚀 🎉 🏷️'.split()
+#: Combinaciones de colores para elegir con un clic (color 1, color 2, nombre).
+PALETAS = [
+    ('#590599', '#2f0053', 'Ingenio Blocks'), ('#b91c1c', '#14532d', 'Navidad'),
+    ('#312e81', '#0b0a26', 'Año Nuevo'), ('#1d4ed8', '#0c2461', 'Vuelta a clases'),
+    ('#7c3aed', '#4c1d95', 'Semana Santa'), ('#0369a1', '#082f49', 'Invierno'),
+    ('#1d4ed8', '#b91c1c', 'Fiestas Patrias'), ('#ea580c', '#1c1917', 'Halloween'),
+    ('#111827', '#590599', 'Cyber'), ('#db2777', '#831843', 'Rosado'),
+    ('#059669', '#064e3b', 'Verde'), ('#f59e0b', '#b45309', 'Amarillo'),
+]
+
 
 class VentanaPromoForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = VentanaPromo
         fields = ['nombre', 'plantilla', 'etiqueta', 'oferta', 'titulo', 'contenido_html', 'imagen',
-                  'cupon', 'mostrar_contador', 'condiciones',
+                  'cupon', 'mostrar_contador', 'condiciones', 'mostrar_sello', 'texto_no',
                   'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2', 'adorno',
                   'activa', 'desde', 'hasta', 'frecuencia']
+        # Los textos se escriben sobre la ventana misma (editor visual en
+        # promo_form.html); estos campos ocultos solo los llevan al servidor.
         widgets = {
             'plantilla': forms.HiddenInput(),
             'contenido_html': forms.HiddenInput(),
+            'etiqueta': forms.HiddenInput(), 'oferta': forms.HiddenInput(), 'titulo': forms.HiddenInput(),
+            'condiciones': forms.HiddenInput(), 'boton_texto': forms.HiddenInput(),
+            'cupon': forms.HiddenInput(), 'adorno': forms.HiddenInput(), 'texto_no': forms.HiddenInput(),
             'color_fondo': forms.TextInput(attrs={'type': 'color'}),
             'color_fondo2': forms.TextInput(attrs={'type': 'color'}),
             'desde': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
@@ -102,6 +125,7 @@ def formulario(request, pk=None):
     return render(request, 'panel/promo_form.html', {
         'form': form, 'ventana': ventana, 'plantillas': PLANTILLAS, 'section': 'cfg-promos',
         'url_vista': url_vista(ventana) if ventana else '',
+        'bloques': BLOQUES, 'paletas': PALETAS, 'emojis': EMOJIS,
     })
 
 

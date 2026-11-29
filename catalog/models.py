@@ -894,6 +894,8 @@ class VentanaPromo(models.Model):
         help_text='«Termina en 2 d 14 h 03 m». Cuenta hasta la fecha «Hasta»: sin esa fecha no se muestra.')
     condiciones = models.CharField('Letra chica', max_length=200, blank=True,
                                    help_text='Ej. «Válido hasta el 24-12 o hasta agotar stock. No acumulable.»')
+    mostrar_sello = models.BooleanField('Sello con la oferta sobre la imagen', default=True)
+    texto_no = models.CharField('Texto para cerrar', max_length=40, blank=True, default='No, gracias')
     boton_texto = models.CharField('Texto del botón', max_length=40, blank=True)
     boton_url = models.CharField('Enlace del botón', max_length=300, blank=True,
                                  help_text='Ej. /#kits para ir a los productos, o una dirección completa.')

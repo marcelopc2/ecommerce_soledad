@@ -261,5 +261,6 @@ class VentanaPromoView(APIView):
             'termina': v.hasta.isoformat() if (v.mostrar_contador and v.hasta) else None,
             'imagen': request.build_absolute_uri(v.imagen.url) if v.imagen else '',
             'boton_texto': v.boton_texto, 'boton_url': v.boton_url,
+            'mostrar_sello': v.mostrar_sello, 'texto_no': v.texto_no,
             'color_fondo': v.color_fondo, 'color_fondo2': v.color_fondo2, 'color_acento': v.color_acento,
         })

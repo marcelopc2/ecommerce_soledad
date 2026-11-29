@@ -13,177 +13,166 @@
     </a>
   {% endif %}
   <a href="{% url 'panel:promos' %}" class="btn btn-ghost"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+  <button type="submit" form="promo-form" class="btn btn-brand"><i class="bi bi-floppy me-1"></i> Guardar</button>
 </div>
 {% endblock %}
 
 {% block content %}
 {% comment %}
-  Izquierda: plantillas y el formulario. Derecha, fija al bajar: la ventana tal
-  como sale en la portada, que cambia mientras se escribe. Usa el MISMO estilo
-  que la portada (panel/static/panel/ventana-promo.css es copia de
-  frontend/src/components/VentanaPromo.css; una prueba revisa que sean iguales)
-  y el mismo dibujo (.vp-*), achicado para que quepa.
+  Editor visual: la ventana se edita sobre sí misma. Cada texto con .ed se
+  escribe ahí mismo (contenteditable) y se copia a su campo oculto; el texto
+  largo usa Quill en modo «burbuja» (la barra de formato aparece al
+  seleccionar). A la derecha, solo lo que no es texto: colores, qué se
+  muestra, adónde lleva el botón y fechas.
+
+  El dibujo (.vp-*) y su estilo son los mismos de la portada:
+  panel/static/panel/ventana-promo.css es copia de
+  frontend/src/components/VentanaPromo.css (una prueba revisa que sean iguales).
 {% endcomment %}
 <form method="post" enctype="multipart/form-data" novalidate id="promo-form">
   {% csrf_token %}
-  {{ form.plantilla }}{{ form.contenido_html }}
-  {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
-  <div class="row g-4">
-    <div class="col-xxl-5 col-xl-6">
-      <div class="pnl-card mb-4"><div class="card-pad">
-        <div class="form-section-title"><i class="bi bi-magic"></i> Empieza con una plantilla</div>
-        <div class="promo-plantillas">
-          {% for p in plantillas %}
-            <button type="button" class="promo-plantilla" data-clave="{{ p.clave }}">
-              <span class="promo-plantilla-color" style="background:linear-gradient(135deg,{{ p.color_fondo }},{{ p.color_fondo2 }})">{{ p.adorno|default:'★' }}</span>
-              <span>{{ p.nombre }}</span>
-            </button>
-          {% endfor %}
-        </div>
+  {% for campo in form.hidden_fields %}{{ campo }}{% endfor %}
+  <input type="file" name="imagen" id="ed-imagen-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  <input type="checkbox" name="imagen-clear" id="ed-imagen-quitar" hidden>
+
+  {% if form.errors %}
+    <div class="alert alert-danger py-2 mb-3">
+      <strong>No se guardó:</strong>
+      <ul class="mb-0 mt-1">
+        {% for campo in form %}{% for e in campo.errors %}<li>{% if campo.label %}{{ campo.label }}: {% endif %}{{ e }}</li>{% endfor %}{% endfor %}
+        {% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="ed-layout">
+    {# ---------------- Lienzo ---------------- #}
+    <div class="pnl-card ed-lienzo-card">
+      <div class="ed-barra">
+        <select id="ed-plantilla" class="form-select form-select-sm" aria-label="Cargar una plantilla">
+          <option value="">Cargar plantilla…</option>
+          {% for p in plantillas %}<option value="{{ p.clave }}">{{ p.adorno }} {{ p.nombre }}</option>{% endfor %}
+        </select>
         {{ plantillas|json_script:"promo-plantillas" }}
-        <div class="pnl-campo-ayuda mt-2">Llena todo con textos y colores de esa fecha. Lo que está entre [corchetes] hay que reemplazarlo.</div>
-      </div></div>
+        <span class="ed-tip d-none d-lg-inline"><i class="bi bi-cursor-text"></i> Haz clic en cualquier texto para cambiarlo</span>
+        <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Tamaño">
+          <button type="button" class="btn btn-ghost active" data-aparato="pc"><i class="bi bi-laptop me-1"></i>Computador</button>
+          <button type="button" class="btn btn-ghost" data-aparato="movil"><i class="bi bi-phone me-1"></i>Celular</button>
+        </div>
+      </div>
 
-      <div class="pnl-card mb-4"><div class="card-pad">
-        <div class="form-section-title"><i class="bi bi-megaphone"></i> La oferta</div>
-        <div class="mb-3">
-          <label class="form-label">{{ form.nombre.label }}</label>{{ form.nombre }}
-          <div class="pnl-campo-ayuda">{{ form.nombre.help_text }}</div>
-          {% for e in form.nombre.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-        </div>
-        <div class="row g-3 mb-3">
-          <div class="col-md-6">
-            <label class="form-label">{{ form.oferta.label }}</label>{{ form.oferta }}
-            <div class="pnl-campo-ayuda">{{ form.oferta.help_text }}</div>
+      <div class="vp-muestra" data-ed="muestra">
+        <div class="vp-escala" data-ed="escala">
+          <div class="vp-caja" data-ed="vp">
+            <span class="vp-cerrar" aria-hidden="true">×</span>
+            <div class="vp-visual">
+              <button type="button" class="vp-adorno ed-adorno" id="ed-adorno-btn" title="Cambiar el adorno"></button>
+              <img class="vp-imagen ed-clic" id="vp-imagen" alt="" title="Clic para cambiar la imagen"
+                   src="{% if ventana.imagen %}{{ ventana.imagen.url }}{% else %}{% static 'panel/promo-bloques.png' %}{% endif %}"
+                   data-defecto="{% static 'panel/promo-bloques.png' %}">
+              <span class="vp-sello" data-bloque="sello"></span>
+              <div class="ed-imagen-acciones">
+                <button type="button" class="ed-chip" id="ed-imagen-cambiar"><i class="bi bi-image"></i> Cambiar imagen</button>
+                <button type="button" class="ed-chip" id="ed-imagen-bloques" title="Volver a los bloques de Ingenio Blocks"><i class="bi bi-bricks"></i></button>
+              </div>
+            </div>
+            <div class="vp-contenido">
+              <span class="vp-etiqueta ed" data-campo="etiqueta" data-bloque="etiqueta" data-ph="Etiqueta"></span>
+              <p class="vp-oferta ed" data-campo="oferta" data-bloque="oferta" data-ph="20% OFF"></p>
+              <h2 class="vp-titulo ed" data-campo="titulo" data-ph="Título de la promoción"></h2>
+              <div class="vp-texto ed-rico" data-ed="texto" data-bloque="texto"></div>
+              <div class="vp-contador" id="ed-contador" data-bloque="contador">
+                <div><b>00</b><span>días</span></div><div><b>00</b><span>horas</span></div>
+                <div><b>00</b><span>min</span></div><div><b>00</b><span>seg</span></div>
+              </div>
+              <div class="vp-cupon" data-bloque="cupon">
+                <div><small>Usa el cupón al pagar</small><strong class="ed" data-campo="cupon" data-ph="CODIGO"></strong></div>
+                <span class="vp-copiar">Copiar</span>
+              </div>
+              <span class="vp-boton ed" data-campo="boton_texto" data-bloque="boton" data-ph="Texto del botón"></span>
+              <span class="vp-no ed" data-campo="texto_no" data-bloque="no" data-ph="No, gracias"></span>
+              <p class="vp-condiciones ed" data-campo="condiciones" data-bloque="condiciones" data-ph="Letra chica: condiciones de la promoción"></p>
+            </div>
           </div>
-          <div class="col-md-6">
-            <label class="form-label">{{ form.etiqueta.label }}</label>{{ form.etiqueta }}
-            <div class="pnl-campo-ayuda">{{ form.etiqueta.help_text }}</div>
-          </div>
         </div>
-        <div class="mb-3">
-          <label class="form-label">{{ form.titulo.label }}</label>{{ form.titulo }}
-          {% for e in form.titulo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-        </div>
-        <label class="form-label">{{ form.contenido_html.label }}</label>
-        <div class="promo-editor-wrap"><div id="promo-editor"></div></div>
-        <div id="promo-editor-error" class="text-danger small mt-1"></div>
-        <div class="pnl-campo-ayuda mt-1">Una o dos líneas. En una ventana nadie lee un párrafo largo.</div>
+      </div>
 
-        <div class="row g-3 mt-1">
-          <div class="col-md-6">
-            <label class="form-label">{{ form.cupon.label }}</label>{{ form.cupon }}
-            <div class="pnl-campo-ayuda">{{ form.cupon.help_text }}</div>
-            {% for e in form.cupon.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">{{ form.condiciones.label }}</label>{{ form.condiciones }}
-            <div class="pnl-campo-ayuda">{{ form.condiciones.help_text }}</div>
-          </div>
-        </div>
-      </div></div>
+      <div class="ed-emojis" id="ed-emojis" hidden>
+        {% for e in emojis %}
+          <button type="button" data-emoji="{{ e }}">{{ e }}</button>
+        {% endfor %}
+        <button type="button" data-emoji="" class="ed-emojis-nada">Sin adorno</button>
+      </div>
+      <p class="pnl-campo-ayuda mb-0 mt-2">
+        Selecciona una parte del texto largo para ponerle negrita, color o un link. La cuenta regresiva corre hasta la fecha «Hasta».
+        {% if not url_vista %}Al guardar aparece «Ver en la portada», para verla en la página de verdad.{% endif %}
+      </p>
+    </div>
 
-      <div class="pnl-card mb-4"><div class="card-pad">
-        <div class="form-section-title"><i class="bi bi-image"></i> Imagen, botón y colores</div>
-        <div class="row g-3">
-          <div class="col-md-8">
-            <label class="form-label">{{ form.imagen.label }}</label>{{ form.imagen }}
-            <div class="pnl-campo-ayuda">Va en el lado de color. Mejor un PNG sin fondo (el kit, una pieza…). Si no subes nada, salen los bloques de Ingenio Blocks. Sin fotos de niños: solo hay permiso para la página.</div>
-            {% for e in form.imagen.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">{{ form.adorno.label }}</label>{{ form.adorno }}
-            <div class="pnl-campo-ayuda">Un emoji. Ej. 🎄</div>
-          </div>
-        </div>
-        <div class="row g-3 mt-1">
-          <div class="col-md-5"><label class="form-label">{{ form.boton_texto.label }}</label>{{ form.boton_texto }}</div>
-          <div class="col-md-7"><label class="form-label">{{ form.boton_url.label }}</label>{{ form.boton_url }}
-            <div class="pnl-campo-ayuda">{{ form.boton_url.help_text }}</div>
-            {% for e in form.boton_url.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-          </div>
-        </div>
-        <div class="d-flex gap-4 mt-3 flex-wrap">
-          <div><label class="form-label">{{ form.color_fondo.label }}</label>{{ form.color_fondo }}</div>
-          <div><label class="form-label">{{ form.color_fondo2.label }}</label>{{ form.color_fondo2 }}</div>
+    {# ---------------- Ajustes ---------------- #}
+    <div class="ed-lateral">
+      <div class="pnl-card"><div class="card-pad">
+        <label class="form-label">Nombre interno</label>
+        {{ form.nombre }}
+        <div class="pnl-campo-ayuda">Para reconocerla en el panel. El cliente no lo ve.</div>
+        <div class="form-check form-switch mt-3 mb-0">
+          {{ form.activa }}
+          <label class="form-check-label fw-semibold" for="{{ form.activa.id_for_label }}">Mostrarla en la portada</label>
         </div>
       </div></div>
 
       <div class="pnl-card"><div class="card-pad">
-        <div class="form-section-title"><i class="bi bi-calendar-event"></i> Cuándo sale</div>
-        <div class="form-check form-switch mb-3">
-          {{ form.activa }}
-          <label class="form-check-label fw-semibold" for="{{ form.activa.id_for_label }}">{{ form.activa.label }}</label>
-          <div class="pnl-campo-ayuda">Si la prendes, la que estaba prendida se apaga sola: se muestra una a la vez.</div>
-        </div>
-        <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">{{ form.desde.label }}</label>{{ form.desde }}
-            <div class="pnl-campo-ayuda">{{ form.desde.help_text }}</div></div>
-          <div class="col-md-6"><label class="form-label">{{ form.hasta.label }}</label>{{ form.hasta }}
-            <div class="pnl-campo-ayuda">{{ form.hasta.help_text }}</div>
-            {% for e in form.hasta.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}</div>
-        </div>
-        <div class="form-check mt-3">
-          {{ form.mostrar_contador }}
-          <label class="form-check-label" for="{{ form.mostrar_contador.id_for_label }}">{{ form.mostrar_contador.label }}</label>
-          <div class="pnl-campo-ayuda">{{ form.mostrar_contador.help_text }}</div>
-        </div>
-        <div class="mt-3"><label class="form-label">{{ form.frecuencia.label }}</label>{{ form.frecuencia }}</div>
-
-        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
-          <button type="submit" class="btn btn-brand"><i class="bi bi-floppy me-1"></i> Guardar</button>
-          {% if ventana %}
-            <button type="submit" form="promo-eliminar" class="btn btn-sm btn-link text-danger text-decoration-none"><i class="bi bi-trash me-1"></i>Borrar</button>
-          {% endif %}
+        <div class="form-section-title"><i class="bi bi-ui-checks"></i> Qué se muestra</div>
+        <div class="ed-switches">
+          {% for clave, nombre in bloques %}
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="b-{{ clave }}" data-alternar="{{ clave }}">
+              <label class="form-check-label" for="b-{{ clave }}">{{ nombre }}</label>
+            </div>
+          {% endfor %}
+          {{ form.mostrar_sello.as_hidden }}{{ form.mostrar_contador.as_hidden }}
         </div>
       </div></div>
-    </div>
 
-    <div class="col-xxl-7 col-xl-6">
-      <div class="promo-lateral">
-        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-          <div class="form-section-title mb-0"><i class="bi bi-eye"></i> Así se ve en la portada</div>
-          <div class="btn-group btn-group-sm" role="group" aria-label="Tamaño de la vista previa">
-            <button type="button" class="btn btn-ghost active" data-aparato="pc"><i class="bi bi-laptop me-1"></i>Computador</button>
-            <button type="button" class="btn btn-ghost" data-aparato="movil"><i class="bi bi-phone me-1"></i>Celular</button>
-          </div>
+      <div class="pnl-card"><div class="card-pad">
+        <div class="form-section-title"><i class="bi bi-palette"></i> Colores</div>
+        <div class="ed-paletas" id="ed-paletas">
+          {% for p in paletas %}
+            <button type="button" class="ed-paleta" data-c1="{{ p.0 }}" data-c2="{{ p.1 }}" title="{{ p.2 }}"
+                    style="background:linear-gradient(135deg,{{ p.0 }},{{ p.1 }})"></button>
+          {% endfor %}
         </div>
-        <div class="vp-muestra" id="vp-muestra">
-          <div class="vp-escala" id="vp-escala">
-            <div class="vp-caja" id="vp">
-              <button type="button" class="vp-cerrar" aria-label="Cerrar" tabindex="-1">×</button>
-              <div class="vp-visual">
-                <span class="vp-adorno" id="vp-adorno"></span>
-                <img class="vp-imagen" id="vp-imagen" alt=""
-                     src="{% if ventana.imagen %}{{ ventana.imagen.url }}{% else %}{% static 'panel/promo-bloques.png' %}{% endif %}"
-                     data-defecto="{% static 'panel/promo-bloques.png' %}">
-                <span class="vp-sello" id="vp-sello"></span>
-              </div>
-              <div class="vp-contenido">
-                <span class="vp-etiqueta" id="vp-etiqueta"></span>
-                <p class="vp-oferta" id="vp-oferta"></p>
-                <h2 class="vp-titulo" id="vp-titulo"></h2>
-                <div class="vp-texto" id="vp-texto"></div>
-                <div class="vp-contador" id="vp-contador" hidden>
-                  <div><b>02</b><span>días</span></div><div><b>14</b><span>horas</span></div>
-                  <div><b>03</b><span>min</span></div><div><b>22</b><span>seg</span></div>
-                </div>
-                <div class="vp-cupon" id="vp-cupon" hidden>
-                  <div><small>Usa el cupón al pagar</small><strong id="vp-cupon-codigo"></strong></div>
-                  <button type="button" class="vp-copiar" tabindex="-1">Copiar</button>
-                </div>
-                <a class="vp-boton" id="vp-boton" href="#" tabindex="-1"></a>
-                <button type="button" class="vp-no" tabindex="-1">No, gracias</button>
-                <p class="vp-condiciones" id="vp-condiciones"></p>
-              </div>
-            </div>
-          </div>
+        <div class="d-flex gap-3 mt-2 align-items-center">
+          {{ form.color_fondo }}{{ form.color_fondo2 }}
+          <span class="cell-sub">o elige los tuyos</span>
         </div>
-        <p class="pnl-campo-ayuda mt-2">
-          La cuenta regresiva de acá es de muestra; en la portada cuenta hasta tu fecha «Hasta».
-          {% if url_vista %}«Ver en la portada» muestra lo último que guardaste, en la página de verdad (solo tú la ves así).{% else %}Al guardar aparece el botón «Ver en la portada», para verla en la página de verdad.{% endif %}
-        </p>
-      </div>
+      </div></div>
+
+      <div class="pnl-card" id="ed-destino"><div class="card-pad">
+        <div class="form-section-title"><i class="bi bi-link-45deg"></i> El botón lleva a</div>
+        <select class="form-select" id="ed-destino-select">
+          <option value="/#kits">Los productos</option>
+          <option value="/#contacto">El formulario de contacto</option>
+          <option value="/mis-cursos">El Aula Virtual</option>
+          <option value="otro">Otra dirección…</option>
+        </select>
+        <div class="mt-2" id="ed-destino-otro" hidden>{{ form.boton_url }}</div>
+      </div></div>
+
+      <div class="pnl-card"><div class="card-pad">
+        <div class="form-section-title"><i class="bi bi-calendar-event"></i> Cuándo sale</div>
+        <label class="form-label">Desde</label>{{ form.desde }}
+        <div class="pnl-campo-ayuda mb-2">Vacío = desde que la prendas.</div>
+        <label class="form-label">Hasta</label>{{ form.hasta }}
+        <div class="pnl-campo-ayuda mb-2">Vacío = hasta que la apagues. La cuenta regresiva cuenta hasta acá.</div>
+        <label class="form-label">Cuántas veces la ve cada persona</label>{{ form.frecuencia }}
+      </div></div>
+
+      {% if ventana %}
+        <button type="submit" form="promo-eliminar" class="btn btn-sm btn-link text-danger text-decoration-none align-self-start">
+          <i class="bi bi-trash me-1"></i>Borrar esta ventana
+        </button>
+      {% endif %}
     </div>
   </div>
 </form>
@@ -194,27 +183,32 @@
 {% endblock %}
 
 {% block scripts %}
-<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" rel="stylesheet">
-<link href="{% static 'panel/ventana-promo.css' %}?v=2" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.bubble.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800;900&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<link href="{% static 'panel/ventana-promo.css' %}?v=4" rel="stylesheet">
 <style>
-  .promo-plantillas { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
-  .promo-plantilla { display:flex; align-items:center; gap:10px; background:#fff; border:1.5px solid #ece5f4; border-radius:12px;
-    padding:8px 10px; font-size:13px; font-weight:600; color:#2f0053; text-align:left; cursor:pointer; }
-  .promo-plantilla:hover { border-color:#8200db; }
-  .promo-plantilla-color { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; color:#fff; font-size:17px; flex-shrink:0; }
-  .promo-editor-wrap { background:#fff; border-radius:12px; }
-  .promo-editor-wrap .ql-toolbar { border-radius:12px 12px 0 0; border-color:#e2d9ef; }
-  .promo-editor-wrap .ql-container { border-radius:0 0 12px 12px; border-color:#e2d9ef; font-size:15px; }
-  .promo-editor-wrap .ql-editor { min-height:90px; }
-  @media (min-width:1200px) { .promo-lateral { position:sticky; top:16px; } }
-  /* El fondo oscuro de la portada detrás, y la ventana a su tamaño real achicada para que quepa. */
-  .vp-muestra { background:#1d1530; border-radius:18px; padding:20px; overflow:hidden; }
+  .ed-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start; }
+  @media (max-width:1199px) { .ed-layout { grid-template-columns:1fr; } }
+  .ed-lienzo-card { padding:16px; }
+  @media (min-width:1200px) { .ed-lienzo-card { position:sticky; top:16px; } }
+  .ed-lateral { display:flex; flex-direction:column; gap:14px; }
+  .ed-lateral .pnl-card { margin:0; }
+  .ed-barra { display:flex; gap:12px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .ed-barra select { width:auto; min-width:220px; }
+  .ed-tip { font-size:12.5px; color:#8a8095; }
+  .ed-switches .form-check { margin-bottom:6px; }
+  .ed-paletas { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
+  .ed-paleta { aspect-ratio:1; border-radius:10px; border:2px solid #fff; box-shadow:0 0 0 1px #e2dcea; cursor:pointer; }
+  .ed-paleta.activa { box-shadow:0 0 0 2px #8200db; }
+
+  /* El fondo oscuro de la portada detrás; la ventana a su tamaño real, achicada para que quepa. */
+  .vp-muestra { background:#1d1530; border-radius:16px; padding:28px 20px; overflow:hidden; }
   .vp-escala { transform-origin:top left; }
   .vp-muestra .vp-caja { animation:none; max-height:none; overflow:visible; }
   .vp-muestra .vp-imagen { animation:none; }
-  .vp-muestra .vp-sello:empty, .vp-muestra .vp-etiqueta:empty, .vp-muestra .vp-oferta:empty,
-  .vp-muestra .vp-boton:empty, .vp-muestra .vp-condiciones:empty, .vp-muestra .vp-adorno:empty { display:none; }
-  /* «Celular»: las mismas reglas que en la portada bajo 680 px de ancho. */
+  .vp-muestra .vp-caja:not(.vp-movil) { width:820px; }
+  .vp-muestra [data-bloque].apagado { display:none !important; }
+  /* «Celular»: las mismas reglas que la portada bajo 680 px de ancho. */
   .vp-muestra .vp-caja.vp-movil { grid-template-columns:1fr; width:380px; max-width:380px; }
   .vp-movil .vp-visual { min-height:190px; }
   .vp-movil .vp-imagen { width:46%; max-height:160px; }
@@ -223,25 +217,52 @@
   .vp-movil .vp-contenido { padding:24px 22px 22px; }
   .vp-movil .vp-oferta { font-size:44px; }
   .vp-movil .vp-titulo { font-size:21px; }
-  .vp-muestra .vp-caja:not(.vp-movil) { width:820px; }
+
+  /* Lo que se puede editar: se marca al pasar el mouse. */
+  .vp-muestra .ed, .vp-muestra .ed-rico { outline:2px dashed transparent; outline-offset:4px; border-radius:6px; cursor:text; transition:outline-color .12s; }
+  .vp-muestra .ed:hover, .vp-muestra .ed-rico:hover { outline-color:rgba(130,0,219,.45); }
+  .vp-muestra .ed:focus, .vp-muestra .ed-rico.ql-container.ql-focus, .vp-muestra .ed-rico:focus-within { outline:2px solid #8200db; }
+  .vp-muestra .ed:empty::before { content:attr(data-ph); opacity:.4; }
+  .vp-muestra .vp-boton.ed, .vp-muestra .vp-no.ed { cursor:text; }
+  .vp-muestra .ed-clic { cursor:pointer; }
+  .vp-muestra .ed-rico.ql-container { font-family:inherit; font-size:inherit; height:auto; }
+  .vp-muestra .ed-rico .ql-editor { padding:0; font:inherit; line-height:inherit; color:inherit; overflow:visible; }
+  .vp-muestra .ed-rico .ql-editor.ql-blank::before { left:0; right:0; font-style:normal; color:#b7aec5; }
+  .vp-muestra .ed-rico .ql-tooltip { z-index:20; }
+  .vp-muestra .ed-adorno { border:0; background:none; padding:0; cursor:pointer; outline:2px dashed transparent; outline-offset:4px; border-radius:8px; min-width:40px; min-height:40px; }
+  .vp-muestra .ed-adorno:hover { outline-color:rgba(255,255,255,.7); }
+  .vp-muestra .ed-adorno:empty::before { content:'＋'; font-size:22px; color:rgba(255,255,255,.75); }
+  .ed-imagen-acciones { position:absolute; z-index:3; top:14px; right:14px; display:flex; gap:6px; opacity:0; transition:opacity .15s; }
+  .vp-visual:hover .ed-imagen-acciones { opacity:1; }
+  .ed-chip { border:0; border-radius:99px; padding:7px 12px; background:rgba(255,255,255,.95); color:#2f0053; font-size:13px; font-weight:700; box-shadow:0 4px 12px rgba(0,0,0,.25); cursor:pointer; }
+  .ed-emojis { position:absolute; z-index:30; background:#fff; border-radius:14px; padding:10px; box-shadow:0 14px 30px rgba(0,0,0,.25);
+    display:grid; grid-template-columns:repeat(7,38px); gap:4px; }
+  .ed-emojis[hidden] { display:none; }
+  .ed-emojis button { border:0; background:#f6f2fb; border-radius:8px; font-size:20px; height:38px; cursor:pointer; }
+  .ed-emojis button:hover { background:#ece2f9; }
+  .ed-emojis .ed-emojis-nada { grid-column:1 / -1; font-size:13px; font-weight:600; color:#6b6178; }
+  .ed-lienzo-card { position:relative; }
 </style>
 <script>
   (function () {
-    var URL_IMAGEN = '{% url "panel:correo_imagen" %}'
+  // Como el editor de correos: arranca al cargar y otra vez cada vez que el panel
+  // termina de cambiar la página (hx-boost), p. ej. después de Guardar.
+  function iniciarEditor() {
+    // Se arranca si el lienzo todavía no tiene el editor puesto. No se marca el
+    // <form>: al guardar, el panel cambia el contenido de la página pero puede
+    // conservar ese mismo elemento, y con la marca puesta el editor nuevo no
+    // arrancaba (salía sin colores y con el texto desarmado).
     var form = document.getElementById('promo-form')
-    if (!form || form.dataset.listo) return
-    form.dataset.listo = '1'
-    var campo = function (n) { return form.querySelector('[name=' + n + ']') }
+    var lienzoTexto = document.querySelector('[data-ed=texto]')
+    if (!form || !lienzoTexto || lienzoTexto.dataset.arrancado) return
+    lienzoTexto.dataset.arrancado = '1'   // en el elemento nuevo de cada página, no en el <form>
     var $ = function (id) { return document.getElementById(id) }
-    var oculto = campo('contenido_html')
-    var errorEl = $('promo-editor-error')
-    var vp = $('vp'), muestra = $('vp-muestra'), escala = $('vp-escala')
+    var campo = function (n) { return form.querySelector('[name=' + n + ']') }
+    var ed = function (n) { return document.querySelector('[data-ed=' + n + ']') }
+    var vp = ed('vp'), muestra = ed('muestra'), escala = ed('escala')
     var quill
 
-    function csrf() { return campo('csrfmiddlewaretoken').value }
-    function htmlDe(q) { return q.getSemanticHTML().replace(/&nbsp;/g, ' ').replace(/ /g, ' ') }
-
-    // La ventana a su tamaño real, achicada para que quepa en la columna.
+    // ---------- La ventana a tamaño real, achicada para que quepa ----------
     function ajustar() {
       var ancho = vp.offsetWidth, disponible = muestra.clientWidth - 40
       var f = Math.min(1, disponible / ancho)
@@ -251,6 +272,7 @@
       escala.style.marginLeft = Math.max(0, (disponible - ancho * f) / 2) + 'px'
     }
     window.addEventListener('resize', ajustar)
+    if (window.ResizeObserver) new ResizeObserver(ajustar).observe(vp)
     document.querySelectorAll('[data-aparato]').forEach(function (b) {
       b.addEventListener('click', function () {
         vp.classList.toggle('vp-movil', b.dataset.aparato === 'movil')
@@ -259,105 +281,207 @@
       })
     })
 
-    function pintar() {
-      vp.style.setProperty('--vp-fondo', campo('color_fondo').value)
-      vp.style.setProperty('--vp-fondo2', campo('color_fondo2').value)
-      var oferta = campo('oferta').value
-      $('vp-adorno').textContent = campo('adorno').value
-      $('vp-etiqueta').textContent = campo('etiqueta').value
-      $('vp-oferta').textContent = oferta
-      $('vp-sello').textContent = oferta
-      $('vp-titulo').textContent = campo('titulo').value || 'Título de la promoción'
-      $('vp-boton').textContent = campo('boton_texto').value
-      $('vp-condiciones').textContent = campo('condiciones').value
-      var cupon = campo('cupon').value.trim().toUpperCase()
-      $('vp-cupon').hidden = !cupon
-      $('vp-cupon-codigo').textContent = cupon
-      $('vp-contador').hidden = !(campo('mostrar_contador').checked && campo('hasta').value)
-      if (quill) {
-        oculto.value = htmlDe(quill)
-        // El mismo HTML que se va a guardar, en el navegador de quien lo escribe;
-        // al guardar, el servidor lo limpia (solo formato).
-        $('vp-texto').innerHTML = oculto.value
-      }
+    // ---------- Textos que se escriben sobre la ventana ----------
+    var editables = Array.prototype.slice.call(vp.querySelectorAll('.ed[data-campo]'))
+    function sello() { vp.querySelector('.vp-sello').textContent = campo('oferta').value }
+    editables.forEach(function (el) {
+      el.setAttribute('contenteditable', 'true')
+      el.setAttribute('spellcheck', 'true')
+      el.textContent = campo(el.dataset.campo).value
+      el.addEventListener('input', function () {
+        var v = el.textContent.replace(/\s+/g, ' ').trim()
+        if (el.dataset.campo === 'cupon') v = v.toUpperCase().replace(/\s/g, '')
+        campo(el.dataset.campo).value = v
+        if (!v) el.innerHTML = ''           // para que vuelva a salir el texto guía
+        sello()
+      })
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur() } })
+      el.addEventListener('paste', function (e) {   // pegar solo texto, sin el formato de otro lado
+        e.preventDefault()
+        document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'))
+      })
+      el.addEventListener('blur', function () { if (el.dataset.campo === 'cupon') el.textContent = campo('cupon').value })
+    })
+
+    // ---------- Qué se muestra ----------
+    // Apagar un bloque vacía su campo (así no sale en la portada) pero se
+    // recuerda lo escrito, por si se vuelve a prender.
+    var BLOQUES = {
+      etiqueta: { campos: ['etiqueta'] }, oferta: { campos: ['oferta'] }, sello: { bool: 'mostrar_sello' },
+      texto: { campos: ['contenido_html'] }, contador: { bool: 'mostrar_contador' }, cupon: { campos: ['cupon'] },
+      boton: { campos: ['boton_texto'] }, no: { campos: ['texto_no'] }, condiciones: { campos: ['condiciones'] },
+    }
+    var guardado = {}
+    function boolDe(n) { var c = campo(n); return c.value === 'True' || c.value === 'on' || c.value === 'true' }
+    function encendido(clave) {
+      var b = BLOQUES[clave]
+      return b.bool ? boolDe(b.bool) : b.campos.some(function (n) { return campo(n).value })
+    }
+    function mostrarBloque(clave, si) {
+      vp.querySelectorAll('[data-bloque=' + clave + ']').forEach(function (el) { el.classList.toggle('apagado', !si) })
+      if (clave === 'oferta') vp.querySelector('[data-bloque=sello]').classList.toggle('apagado', !si || !boolDe('mostrar_sello'))
+      if (clave === 'boton') $('ed-destino').hidden = !si
       ajustar()
     }
-    form.addEventListener('input', pintar)
-    form.addEventListener('change', pintar)
+    document.querySelectorAll('[data-alternar]').forEach(function (sw) {
+      var clave = sw.dataset.alternar, b = BLOQUES[clave]
+      sw.checked = encendido(clave)
+      mostrarBloque(clave, sw.checked)
+      sw.addEventListener('change', function () {
+        if (b.bool) campo(b.bool).value = sw.checked ? 'True' : 'False'
+        else b.campos.forEach(function (n) {
+          if (!sw.checked) { guardado[n] = campo(n).value; campo(n).value = '' }
+          else if (!campo(n).value && guardado[n]) campo(n).value = guardado[n]
+          var el = vp.querySelector('.ed[data-campo=' + n + ']')
+          if (el) el.textContent = campo(n).value
+        })
+        if (clave === 'texto' && quill) {
+          quill.setContents([])
+          if (sw.checked) quill.clipboard.dangerouslyPasteHTML(guardado.contenido_html || '<p></p>')
+        }
+        if (clave === 'boton') campo('boton_url').value = sw.checked ? (campo('boton_url').value || '/#kits') : ''
+        mostrarBloque(clave, sw.checked)
+        if (clave === 'contador' && sw.checked && !campo('hasta').value) {
+          campo('hasta').classList.add('is-invalid'); campo('hasta').focus()
+        }
+        sello()
+      })
+    })
+    campo('hasta').addEventListener('input', function () { this.classList.remove('is-invalid') })
 
-    // Imagen nueva: se ve al tiro, antes de guardar.
-    campo('imagen').addEventListener('change', function () {
-      var f = this.files && this.files[0], img = $('vp-imagen')
+    // ---------- Cuenta regresiva de verdad, hasta «Hasta» ----------
+    function contar() {
+      var h = campo('hasta').value, partes = [0, 0, 0, 0]
+      if (h) {
+        var s = Math.max(0, Math.floor((new Date(h).getTime() - Date.now()) / 1000))
+        partes = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
+      }
+      $('ed-contador').querySelectorAll('b').forEach(function (b, i) { b.textContent = String(partes[i]).padStart(2, '0') })
+    }
+    setInterval(contar, 1000); contar()
+
+    // ---------- Colores ----------
+    function pintarColores() {
+      vp.style.setProperty('--vp-fondo', campo('color_fondo').value)
+      vp.style.setProperty('--vp-fondo2', campo('color_fondo2').value)
+      document.querySelectorAll('.ed-paleta').forEach(function (p) {
+        p.classList.toggle('activa', p.dataset.c1 === campo('color_fondo').value && p.dataset.c2 === campo('color_fondo2').value)
+      })
+    }
+    campo('color_fondo').addEventListener('input', pintarColores)
+    campo('color_fondo2').addEventListener('input', pintarColores)
+    document.querySelectorAll('.ed-paleta').forEach(function (p) {
+      p.addEventListener('click', function () {
+        campo('color_fondo').value = p.dataset.c1; campo('color_fondo2').value = p.dataset.c2; pintarColores()
+      })
+    })
+
+    // ---------- Imagen ----------
+    var img = $('vp-imagen'), entrada = $('ed-imagen-input'), quitar = $('ed-imagen-quitar')
+    function elegirImagen() { entrada.click() }
+    img.addEventListener('click', elegirImagen)
+    $('ed-imagen-cambiar').addEventListener('click', elegirImagen)
+    entrada.addEventListener('change', function () {
+      var f = entrada.files && entrada.files[0]
       if (!f) return
+      quitar.checked = false
       var r = new FileReader()
       r.onload = function () { img.src = r.result }
       r.readAsDataURL(f)
     })
-    $('vp-imagen').addEventListener('load', ajustar)
+    $('ed-imagen-bloques').addEventListener('click', function () {
+      entrada.value = ''; quitar.checked = true; img.src = img.dataset.defecto
+    })
+    img.addEventListener('load', ajustar)
 
-    var plantillas = JSON.parse($('promo-plantillas').textContent)
-    var CAMPOS = ['adorno', 'etiqueta', 'oferta', 'titulo', 'condiciones', 'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2']
-    function aplicar(p) {
-      CAMPOS.forEach(function (n) { campo(n).value = p[n] || '' })
-      if (!campo('nombre').value) campo('nombre').value = p.nombre + ' ' + new Date().getFullYear()
-      campo('plantilla').value = p.clave
-      quill.setContents([])
-      quill.clipboard.dangerouslyPasteHTML(p.html)
-      pintar()
+    // ---------- Adorno ----------
+    var emojis = $('ed-emojis'), adornoBtn = $('ed-adorno-btn')
+    function pintarAdorno() { adornoBtn.textContent = campo('adorno').value }
+    adornoBtn.addEventListener('click', function (e) {
+      e.stopPropagation()
+      var r = adornoBtn.getBoundingClientRect(), base = emojis.parentElement.getBoundingClientRect()
+      emojis.style.left = (r.left - base.left) + 'px'
+      emojis.style.top = (r.bottom - base.top + 8) + 'px'
+      emojis.hidden = !emojis.hidden
+    })
+    emojis.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-emoji]')
+      if (!b) return
+      campo('adorno').value = b.dataset.emoji
+      pintarAdorno(); emojis.hidden = true
+    })
+    document.addEventListener('click', function (e) { if (!emojis.contains(e.target)) emojis.hidden = true })
+
+    // ---------- Adónde lleva el botón ----------
+    var destino = $('ed-destino-select'), otro = $('ed-destino-otro')
+    function pintarDestino() {
+      var url = campo('boton_url').value || '/#kits'
+      var conocido = Array.prototype.some.call(destino.options, function (o) { return o.value === url })
+      destino.value = conocido ? url : 'otro'
+      otro.hidden = conocido
     }
-    document.querySelectorAll('.promo-plantilla').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var p = plantillas.find(function (x) { return x.clave === b.dataset.clave })
-        var hayAlgo = quill.getText().trim().length > 0 && campo('titulo').value
-        if (!hayAlgo) return aplicar(p)
-        var pregunta = '¿Cargar la plantilla «' + p.nombre + '»? Reemplaza los textos y los colores.'
-        if (window.pnlConfirmar) window.pnlConfirmar(pregunta, function () { aplicar(p) }, { textoOk: 'Sí, cargarla' })
-        else if (confirm(pregunta)) aplicar(p)
-      })
+    destino.addEventListener('change', function () {
+      if (destino.value === 'otro') { otro.hidden = false; campo('boton_url').value = ''; campo('boton_url').focus() }
+      else { otro.hidden = true; campo('boton_url').value = destino.value }
     })
 
-    function subirArchivo(archivo) {
-      errorEl.textContent = 'Subiendo imagen…'
-      var datos = new FormData()
-      datos.append('imagen', archivo)
-      fetch(URL_IMAGEN, { method: 'POST', body: datos, headers: { 'X-CSRFToken': csrf() } })
-        .then(function (r) { return r.json() })
-        .then(function (j) {
-          if (j.error) { errorEl.textContent = j.error; return }
-          errorEl.textContent = ''
-          var rango = quill.getSelection(true)
-          quill.insertEmbed(rango ? rango.index : quill.getLength(), 'image', j.url, 'user')
-        })
-        .catch(function () { errorEl.textContent = 'No se pudo subir la imagen.' })
+    // ---------- Plantillas ----------
+    var plantillas = JSON.parse($('promo-plantillas').textContent)
+    var selector = $('ed-plantilla')
+    function aplicar(p) {
+      ['adorno', 'etiqueta', 'oferta', 'titulo', 'condiciones', 'boton_texto', 'boton_url', 'color_fondo', 'color_fondo2']
+        .forEach(function (n) { campo(n).value = p[n] || '' })
+      if (!campo('texto_no').value) campo('texto_no').value = 'No, gracias'
+      if (!campo('nombre').value) campo('nombre').value = p.nombre + ' ' + new Date().getFullYear()
+      campo('plantilla').value = p.clave
+      editables.forEach(function (el) { el.textContent = campo(el.dataset.campo).value })
+      quill.setContents([]); quill.clipboard.dangerouslyPasteHTML(p.html)
+      document.querySelectorAll('[data-alternar]').forEach(function (sw) {
+        sw.checked = encendido(sw.dataset.alternar); mostrarBloque(sw.dataset.alternar, sw.checked)
+      })
+      pintarColores(); pintarAdorno(); pintarDestino(); sello()
     }
+    selector.addEventListener('change', function () {
+      var p = plantillas.find(function (x) { return x.clave === selector.value })
+      selector.value = ''
+      if (!p) return
+      var hayAlgo = campo('titulo').value
+      if (!hayAlgo) return aplicar(p)
+      var pregunta = '¿Cargar la plantilla «' + p.nombre + '»? Reemplaza los textos y los colores.'
+      if (window.pnlConfirmar) window.pnlConfirmar(pregunta, function () { aplicar(p) }, { textoOk: 'Sí, cargarla' })
+      else if (confirm(pregunta)) aplicar(p)
+    })
 
-    function iniciar() {
+    // ---------- El texto largo: Quill con barra flotante ----------
+    function iniciarQuill() {
       Quill.register(Quill.import('attributors/style/align'), true)
       Quill.register(Quill.import('attributors/style/color'), true)
-      quill = new Quill('#promo-editor', {
-        theme: 'snow',
+      var oculto = campo('contenido_html')
+      quill = new Quill(lienzoTexto, {
+        theme: 'bubble',
         placeholder: 'Una línea que cuente la promoción…',
-        modules: { toolbar: { container: [
-          ['bold', 'italic', 'underline'], [{ color: [] }], [{ align: [] }],
-          [{ list: 'bullet' }], ['link', 'image'], ['clean'],
-        ], handlers: { image: function () {
-          var input = document.createElement('input')
-          input.type = 'file'; input.accept = 'image/png,image/jpeg,image/gif,image/webp'
-          input.onchange = function () { if (input.files[0]) subirArchivo(input.files[0]) }
-          input.click()
-        } } } },
+        bounds: muestra,
+        modules: { toolbar: [['bold', 'italic', 'underline'], [{ color: [] }], ['link'], [{ list: 'bullet' }], ['clean']] },
       })
       if (oculto.value) quill.clipboard.dangerouslyPasteHTML(oculto.value)
-      quill.on('text-change', pintar)
-      pintar()
+      quill.on('text-change', function () {
+        oculto.value = quill.getText().trim() ? quill.getSemanticHTML().replace(/&nbsp;/g, ' ').replace(/ /g, ' ') : ''
+        ajustar()
+      })
+      ajustar()
     }
-    if (window.Quill) iniciar()
+
+    pintarColores(); pintarAdorno(); pintarDestino(); sello()
+    if (window.Quill) iniciarQuill()
     else {
       var s = document.createElement('script')
       s.src = 'https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js'
-      s.onload = iniciar
+      s.onload = iniciarQuill
       document.head.appendChild(s)
     }
+  }
+  iniciarEditor()
+  document.body.addEventListener('htmx:afterSettle', iniciarEditor)
   })()
 </script>
 {% endblock %}

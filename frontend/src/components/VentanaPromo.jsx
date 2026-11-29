@@ -144,7 +144,7 @@ export default function VentanaPromo() {
         <div className="vp-visual" aria-hidden="true">
           {v.adorno && <span className="vp-adorno">{v.adorno}</span>}
           <img className="vp-imagen" src={v.imagen || bloques} alt="" />
-          {v.oferta && <span className="vp-sello">{v.oferta}</span>}
+          {v.oferta && v.mostrar_sello !== false && <span className="vp-sello">{v.oferta}</span>}
         </div>
 
         <div className="vp-contenido">
@@ -161,7 +161,7 @@ export default function VentanaPromo() {
               {v.boton_texto}
             </a>
           )}
-          <button type="button" className="vp-no" onClick={cerrar}>No, gracias</button>
+          {v.texto_no && <button type="button" className="vp-no" onClick={cerrar}>{v.texto_no}</button>}
           {v.condiciones && <p className="vp-condiciones">{v.condiciones}</p>}
         </div>
       </div>
