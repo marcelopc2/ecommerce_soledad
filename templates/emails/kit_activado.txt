@@ -5,12 +5,11 @@ Blocks. Ábrelos cuando quieras desde el celular o el computador.
 
 {{ link }}
 
-¿Vuelves a entrar? Escanea de nuevo el QR de tu folleto y escribe este
-mismo correo. Si no tienes el folleto a mano, entra a ese link y escribe
-tu código: {{ codigo }}
+¿Vuelves a entrar? Escanea el QR de tu folleto (o escribe tu código en
+la página) y pon este mismo correo. Tu código es: {{ codigo }}
 
-En el celular o computador donde lo activaste entras directo, sin escribir
-nada. Tu código quedó ligado a este correo, así que nadie más puede usarlo.
+¿Perdiste el código? En la misma página pide un link a tu correo y entras
+con él. El código quedó ligado a este correo, así que nadie más puede usarlo.
 
 --
 Ingenio Blocks · Las Condes, Santiago — Chile
