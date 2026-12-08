@@ -63,10 +63,13 @@ function Cabecera({ titulo }) {
   )
 }
 
-export default function Checkout() {
+export default function Checkout({ productoConvenio = null }) {
   const location = useLocation()
   const { user } = useAuth()
-  const product = location.state?.product
+  // Kit del convenio: llega por /convenio/<slug> (ver Convenio.jsx), no
+  // desde la portada. Se compra solo con un cupón único del convenio.
+  const product = productoConvenio || location.state?.product
+  const esConvenio = !!product?.solo_convenio
 
   // Solo el kit es físico y se despacha. El resto (packs de modelos, planes)
   // son digitales: el acceso llega al Aula Virtual, sin envío.
@@ -256,6 +259,7 @@ export default function Checkout() {
   const esSuscripcion = !!product?.es_suscripcion
   const cadaMeses = product?.access_months || 1
   const puedePagar = datosListos && entregaLista && !paying && (!esSuscripcion || aceptaCobro)
+    && (!esConvenio || !!cuponAplicado)
 
   const marcarTodo = () => setTocado(Object.fromEntries(Object.keys(errores).map(k => [k, true])))
 
@@ -297,6 +301,13 @@ export default function Checkout() {
     // Último resguardo: si igual se llama con datos malos, se marcan los
     // campos para que se vean los errores en vez de rebotar en el servidor.
     if (!puedePagar) { marcarTodo(); return }
+    // La página de «pago recibido» cuenta otra historia para el kit del
+    // convenio (manuales, no Aula). Va en sessionStorage: sobrevive al viaje
+    // a Transbank y vuelta en la misma pestaña.
+    try {
+      if (esConvenio) sessionStorage.setItem('ib_compra_convenio', product.slug)
+      else sessionStorage.removeItem('ib_compra_convenio')
+    } catch { /* sin storage: se muestra la página de siempre */ }
     setPaying(true)
     // Para el píxel de Meta: la página de "¡Listo!" avisa la compra con este monto.
     anotarCompra({
@@ -403,7 +414,7 @@ export default function Checkout() {
                 onChange={e => setContact({ ...contact, student: e.target.value })} />
               {ver('student')
                 ? <p className="co-error">{ver('student')}</p>
-                : <p className="co-ayuda">Así saldrá impreso en sus diplomas.</p>}
+                : <p className="co-ayuda">{esConvenio ? 'Para saber para quién es el kit.' : 'Así saldrá impreso en sus diplomas.'}</p>}
             </div>
 
             <div className="co-fila">
@@ -417,7 +428,7 @@ export default function Checkout() {
                   onChange={e => setContact({ ...contact, email: e.target.value })} />
                 {ver('email')
                   ? <p className="co-error">{ver('email')}</p>
-                  : <p className="co-ayuda">Acá llegará el acceso al Aula Virtual.</p>}
+                  : <p className="co-ayuda">{esConvenio ? 'Acá te llega el código para entrar a los manuales.' : 'Acá llegará el acceso al Aula Virtual.'}</p>}
               </div>
               <div className="co-campo">
                 <label htmlFor="co-fono">Teléfono</label>
@@ -638,7 +649,22 @@ export default function Checkout() {
           {/* Cupón. Va DESPUÉS del envío y antes del total, que es el orden en
               que se leen las cifras: precio, despacho, descuento, total.
               No aparece si el producto no acepta cupones (se elige en el panel). */}
-          {product.acepta_cupones === false ? null : cuponAplicado ? (
+          {esConvenio && !cuponAplicado && (
+            <p className="co-convenio-pide">
+              Este kit es exclusivo del convenio. Escribe el cupón que te entregaron para poder pagar.
+            </p>
+          )}
+          {esConvenio && cuponAplicado ? (
+            <div className="co-item co-cupon-ok">
+              <span>
+                Cupón del convenio <strong>{cuponAplicado.code}</strong>
+                <button type="button" className="co-cupon-quitar" onClick={quitarCupon}>
+                  quitar
+                </button>
+              </span>
+              <span aria-label="aplicado">✓</span>
+            </div>
+          ) : product.acepta_cupones === false && !esConvenio ? null : cuponAplicado ? (
             <div className="co-item co-cupon-ok">
               <span>
                 Cupón <strong>{cuponAplicado.code}</strong> ({cuponAplicado.label})
@@ -653,7 +679,7 @@ export default function Checkout() {
               <input
                 type="text"
                 value={cupon}
-                placeholder="¿Tienes un cupón?"
+                placeholder={esConvenio ? 'Tu cupón del convenio' : '¿Tienes un cupón?'}
                 aria-label="Código de cupón"
                 autoComplete="off"
                 autoCapitalize="characters"
@@ -741,7 +767,9 @@ export default function Checkout() {
 
           {!puedePagar && !paying && (
             <p className="co-hint">
-              {!datosListos
+              {esConvenio && !cuponAplicado
+                ? 'Aplica tu cupón del convenio para continuar'
+                : !datosListos
                 ? 'Completa tus datos para continuar'
                 : !direccionLista
                   ? 'Completa la dirección de envío'

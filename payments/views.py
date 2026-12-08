@@ -48,6 +48,13 @@ def _entregar_compra(order):
     except Exception:
         log.exception('Falló el otorgamiento de acceso de la orden %s', order.order_id)
 
+    # Kit del convenio: acceso a los manuales de Kits promoción (no al Aula).
+    try:
+        from kits.servicios import acceso_por_compra
+        acceso_por_compra(order)
+    except Exception:
+        log.exception('Falló el acceso a los manuales del kit de la orden %s', order.order_id)
+
     try:
         _send_order_confirmation(order, tiene_acceso=membership is not None)
     except Exception:
@@ -163,6 +170,14 @@ def _send_order_confirmation(order, tiene_acceso):
     # nunca va a salir. Se le dice lo que sí va a pasar: que la avisaremos
     # cuando pueda pasar a buscarlo.
     es_retiro = order.es_retiro
+    # Kit del convenio: no hay Aula; el botón lleva a los manuales del kit
+    # (el código para entrar llega en otro correo, ver kits.servicios).
+    es_convenio = order.products.filter(solo_convenio=True).exists()
+    if es_convenio:
+        from kits.servicios import url_base
+        link = url_base() + '/'
+    else:
+        link = f'{settings.FRONTEND_URL}/mis-cursos'
     enviar_email(
         'compra_confirmada',
         asunto='Confirmación de tu compra · Ingenio Blocks',
@@ -176,7 +191,8 @@ def _send_order_confirmation(order, tiene_acceso):
             'tiene_envio': tiene_envio,
             'es_retiro': es_retiro,
             'tiene_acceso': tiene_acceso,
-            'link': f'{settings.FRONTEND_URL}/mis-cursos',
+            'es_convenio': es_convenio,
+            'link': link,
         },
     )
 
@@ -569,7 +585,10 @@ class ValidarCuponView(APIView):
         email = (request.data.get('email') or '').strip()
         descuento, problema = coupons.revisar(
             cupon, subtotal, email, rebajable=coupons.subtotal_con_cupon(productos),
+            productos=productos,
         )
+        if not problema:
+            problema = coupons.exige_cupon_de_convenio(productos, cupon)
         if problema:
             return Response({'ok': False, 'error': problema})
 

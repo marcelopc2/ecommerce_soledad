@@ -55,5 +55,10 @@
     {% include 'emails/_p.html' with texto="Tu acceso al Aula Virtual ya quedó activo. Si es tu primera compra, recibirás otro correo para definir tu contraseña." %}
   {% endif %}
 
-  {% include 'emails/_boton.html' with url=link texto="Ir a mis cursos" %}
+  {% if es_convenio %}
+    {% include 'emails/_p.html' with texto="Tus manuales ya están disponibles: te mandamos otro correo con tu código para entrar." %}
+    {% include 'emails/_boton.html' with url=link texto="Ir a mis manuales" %}
+  {% else %}
+    {% include 'emails/_boton.html' with url=link texto="Ir a mis cursos" %}
+  {% endif %}
 {% endblock %}

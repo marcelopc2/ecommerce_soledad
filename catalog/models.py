@@ -82,6 +82,16 @@ class Product(models.Model):
         help_text="Si se apaga, los cupones no le descuentan nada a este producto",
     )
 
+    # --- Convenios (La Araucana) ---
+    # Escondido de la tienda: solo se llega por su link y solo se compra con
+    # un cupón único del convenio (ver payments.coupons). En vez del Aula da
+    # acceso a los manuales de «Kits promoción» (ver kits.servicios.acceso_por_compra).
+    solo_convenio = models.BooleanField(
+        'Solo convenio', default=False,
+        help_text='No sale en la tienda; se compra por su link y solo con un cupón del convenio. '
+                  'Da acceso a los manuales de Kits promoción, no al Aula.',
+    )
+
     # --- Presentación en la landing (sección Nuestros Kits) ---
     show_on_landing = models.BooleanField(
         default=False, help_text="Mostrar este producto en la sección de kits de la portada (máximo 4)",

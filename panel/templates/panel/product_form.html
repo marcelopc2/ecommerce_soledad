@@ -291,6 +291,23 @@
             </label>
           </div>
           <div class="form-check form-switch">
+            {{ form.solo_convenio }}
+            <label class="form-check-label" for="{{ form.solo_convenio.id_for_label }}">
+              {{ form.solo_convenio.label }}
+              <span class="pnl-ayuda der" tabindex="0">
+                <i class="bi bi-info-circle"></i>
+                <span class="pnl-ayuda-globo">
+                  No sale en la tienda: se compra por su link
+                  (ingenioblocks.com/convenio/…) y solo con un cupón único del
+                  convenio. Al pagar, la persona recibe acceso a los manuales de
+                  Kits promoción, no al Aula. Los cupones se crean en
+                  Kits promoción → Cupones.
+                </span>
+              </span>
+            </label>
+            {% for e in form.solo_convenio.errors %}<div class="pnl-field-error">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="form-check form-switch">
             {{ form.es_suscripcion }}
             <label class="form-check-label" for="{{ form.es_suscripcion.id_for_label }}">
               {{ form.es_suscripcion.label }}

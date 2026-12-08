@@ -45,6 +45,7 @@ MENU = [
     ]),
     ('kits', 'Kits promoción', 'bi-qr-code', [
         ('kits-codigos', 'Códigos', 'panel:kits', False),
+        ('kits-cupones', 'Cupones del convenio', 'panel:kit_cupones', False),
         ('kits-clientes', 'Clientes', 'panel:kit_clientes', False),
         ('kits-manuales', 'Manuales', 'panel:kit_manuales', False),
     ]),

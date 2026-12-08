@@ -31,7 +31,7 @@ class ProductSerializer(serializers.ModelSerializer):
             'price', 'is_digital', 'images',
             # oferta / próximamente / compra restringida
             'is_on_sale', 'sale_price', 'effective_price', 'is_coming_soon',
-            'requires_login', 'acepta_cupones', 'es_suscripcion', 'access_months',
+            'requires_login', 'acepta_cupones', 'es_suscripcion', 'access_months', 'solo_convenio',
             # presentación en la landing
             'show_on_landing', 'landing_order', 'landing_badge',
             'price_note', 'texto_boton', 'features_list', 'highlight',

@@ -35,9 +35,14 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
         # category es ForeignKey → select_related (un JOIN); images es reversa
         # → prefetch_related. Tenerlos juntos en prefetch gastaba una consulta
         # extra por cada listado.
-        return (Product.objects.filter(is_active=True)
-                .select_related('category')
-                .prefetch_related('images'))
+        qs = (Product.objects.filter(is_active=True)
+              .select_related('category')
+              .prefetch_related('images'))
+        # Los del convenio no salen en la lista (portada, tienda): solo se
+        # abren por su link directo, /convenio/<slug>.
+        if self.action == 'list':
+            qs = qs.filter(solo_convenio=False)
+        return qs
 
 class FAQViewSet(viewsets.ReadOnlyModelViewSet):
     """Preguntas frecuentes activas, en el orden que fijó el panel."""

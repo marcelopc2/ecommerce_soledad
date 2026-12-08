@@ -66,6 +66,13 @@ const POR_DEFECTO = {
 export default function CheckoutFailed() {
   const [params] = useSearchParams()
   const motivo = MOTIVOS[params.get('reason')] || POR_DEFECTO
+  // Si era el kit del convenio, se reintenta en su propia página (no está
+  // en la portada). Lo anota el checkout antes de ir a pagar.
+  let volverA = '/#kits'
+  try {
+    const convenio = sessionStorage.getItem('ib_compra_convenio')
+    if (convenio) volverA = `/convenio/${encodeURIComponent(convenio)}`
+  } catch { /* sin storage: a la portada */ }
 
   return (
     <div className="lp">
@@ -120,7 +127,7 @@ export default function CheckoutFailed() {
             </ol>
 
             <div className="res-acciones">
-              <Link to="/#kits" className="res-btn res-btn-principal">
+              <Link to={volverA} className="res-btn res-btn-principal">
                 Volver a intentar
               </Link>
               <a

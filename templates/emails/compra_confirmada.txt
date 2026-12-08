@@ -17,7 +17,8 @@ número de seguimiento.
 {% endif %}{% if tiene_acceso %}Tu acceso al Aula Virtual ya quedó activo. Si es tu primera compra,
 recibirás otro correo para definir tu contraseña.
 {% endif %}
-Ir a mis cursos: {{ link }}
+{% if es_convenio %}Tus manuales ya están disponibles: te mandamos otro correo con tu código para entrar.
+Ir a mis manuales: {{ link }}{% else %}Ir a mis cursos: {{ link }}{% endif %}
 
 --
 Ingenio Blocks · Las Condes, Santiago — Chile

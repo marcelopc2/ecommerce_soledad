@@ -5,6 +5,7 @@ import { api } from './api'
 import { ocultarPreloader } from './preloader'
 import Landing from './pages/Landing'
 import Checkout from './pages/Checkout'
+import Convenio from './pages/Convenio'
 import CheckoutSuccess from './pages/CheckoutSuccess'
 import CheckoutFailed from './pages/CheckoutFailed'
 import Login from './pages/Login'
@@ -116,6 +117,7 @@ function App() {
           antiguo no caiga en una página que parece de otro producto. */}
       <Route path="/tienda" element={<Navigate to="/#kits" replace />} />
       <Route path="/checkout" element={<Checkout />} />
+      <Route path="/convenio/:slug" element={<Convenio />} />
       <Route path="/checkout/success" element={<CheckoutSuccess />} />
       <Route path="/checkout/failed" element={<CheckoutFailed />} />
 

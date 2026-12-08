@@ -1,0 +1,78 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}Cupones del convenio{% endblock %}
+{% block crumb %}Kits promoción{% endblock %}
+{% block heading %}Cupones del convenio{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:kit_cupones_nuevo' %}" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i> Nuevo lote de cupones</a>
+{% endblock %}
+
+{% block content %}
+<div class="pnl-card mb-4"><div class="card-pad">
+  <div class="form-section-title"><i class="bi bi-info-circle"></i> Cómo funciona</div>
+  <ol class="mb-0" style="line-height:1.8">
+    <li>Creas un lote de cupones y descargas la planilla <strong>para el convenio</strong> (solo trae los cupones y el link).</li>
+    <li>El convenio le entrega un cupón a cada persona.</li>
+    <li>La persona entra al link, pone su cupón, paga el kit y elige despacho o retiro, como cualquier compra.</li>
+    <li>Al pagar, le llega un correo con su acceso a los manuales (Kits promoción). <strong>No</strong> recibe acceso al Aula.</li>
+  </ol>
+  <p class="cell-sub mb-0 mt-2" style="white-space:normal">Cada cupón sirve una sola vez, no vence y se puede desactivar. Sin cupón, el kit no se puede comprar.</p>
+</div></div>
+
+{% if not productos %}
+<div class="alert alert-warning d-flex gap-2 align-items-start mb-4">
+  <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+  <div>Primero crea el producto del convenio: en <a href="{% url 'panel:products' %}">Productos</a>, en
+    «Opciones avanzadas», prende <strong>Solo convenio</strong>.</div>
+</div>
+{% else %}
+<div class="pnl-card mb-4"><div class="card-pad">
+  <div class="form-section-title"><i class="bi bi-link-45deg"></i> Link para comprar</div>
+  {% for p in productos %}
+  <div class="d-flex gap-2 align-items-center flex-wrap mb-1">
+    <strong>{{ p.name }}</strong> · ${{ p.effective_price|floatformat:0 }}
+    {% if not p.is_active %}<span class="badge-soft red">Venta pausada</span>{% endif %}
+    <a href="{{ web }}/convenio/{{ p.slug }}" target="_blank" rel="noopener" hx-boost="false">{{ web }}/convenio/{{ p.slug }}</a>
+  </div>
+  {% endfor %}
+  <p class="cell-sub mb-0" style="white-space:normal">Es el link que el convenio pone en su página. El precio y el despacho se cambian en Productos.</p>
+</div></div>
+{% endif %}
+
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-ticket-perforated"></i></div>
+    <div><div class="stat-value">{{ cifras.total }}</div><div class="stat-label">Cupones creados</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-bag-check"></i></div>
+    <div><div class="stat-value">{{ cifras.usados }}</div><div class="stat-label">Usados (compras pagadas)</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-slash-circle"></i></div>
+    <div><div class="stat-value">{{ cifras.apagados }}</div><div class="stat-label">Desactivados uno por uno</div></div></div>
+</div>
+
+<div class="pnl-card">
+  <div class="card-pad pb-0"><div class="form-section-title"><i class="bi bi-stack"></i> Lotes</div></div>
+  {% if lotes %}
+  <div class="table-responsive">
+    <table class="table pnl-table">
+      <thead><tr><th>Lote</th><th>Producto</th><th>Usados</th><th>Creado</th><th></th></tr></thead>
+      <tbody>
+        {% for l in lotes %}
+        <tr>
+          <td><strong>{{ l.nombre }}</strong>{% if not l.activo %} <span class="badge-soft red">Desactivado</span>{% endif %}{% if l.creado_por %}<div class="cell-sub">por {{ l.creado_por.email }}</div>{% endif %}</td>
+          <td>{{ l.producto.name }}</td>
+          <td class="text-nowrap">{{ l.usados }} <span class="cell-sub">de {{ l.total }}</span></td>
+          <td class="cell-sub text-nowrap">{{ l.creado_en|date:'d-m-Y' }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'panel:kit_cupones_planilla' l.pk %}?convenio=1" class="btn btn-sm btn-ghost" hx-boost="false"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Planilla para el convenio</a>
+            <a href="{% url 'panel:kit_cupones_lote' l.pk %}" class="btn btn-sm btn-ghost">Ver cupones</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-pad pt-0"><p class="cell-sub mb-0">Todavía no hay lotes. Crea el primero con el botón de arriba.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

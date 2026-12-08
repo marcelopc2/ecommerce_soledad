@@ -278,6 +278,16 @@ def product_delete(request, pk):
         )
         return redirect('panel:products')
 
+    # Los cupones del convenio apuntan al producto (PROTECT): borrarlo
+    # reventaba con un error 500.
+    if product.lotes_cupones.exists() or product.cupones_exclusivos.exists():
+        messages.error(
+            request,
+            f'No se puede eliminar "{name}": tiene cupones del convenio. Si ya no '
+            f'lo vendes, apaga su ojo en la lista.'
+        )
+        return redirect('panel:products')
+
     product.delete()
     if is_htmx(request):
         # devolvemos vacío: la fila se desvanece (swap con animación)
@@ -317,7 +327,14 @@ def product_toggle_landing(request, pk):
         int(x) for x in request.POST.get('orden', '').split(',') if x.strip().isdigit()
     ]
 
-    if product.show_on_landing:
+    if product.solo_convenio:
+        # No va en la portada: el ojo solo lo pone o lo saca de la venta.
+        product.is_active = not product.is_active
+        product.save(update_fields=['is_active'])
+        messages.success(request, f'"{product.name}" ' + (
+            'se puede comprar otra vez con los cupones del convenio.' if product.is_active
+            else 'ya no se puede comprar, ni con cupón.'))
+    elif product.show_on_landing:
         product.show_on_landing = False
         product.is_active = False
         product.landing_order = 0
@@ -2487,7 +2504,8 @@ def _coupons_queryset(q=''):
     El `usos` del modelo cuenta órdenes pagadas, así que pintarlo en una lista
     de 20 filas eran 20 consultas. Se anota de una sola vez.
     """
-    qs = Coupon.objects.annotate(
+    # Los del convenio (miles, de un uso) viven en Kits promoción → Cupones.
+    qs = Coupon.objects.filter(lote__isnull=True).annotate(
         usos_pagados=Count('orders', filter=Q(orders__status='PAID')),
     )
     if q:

@@ -6,7 +6,8 @@ La misma función la usan el checkout (para mostrar el descuento antes de pagar)
 y la creación de la orden (que es la que manda). Si estuviera duplicada, el
 cliente podría ver un descuento que después no se le cobra.
 """
-from django.db.models import Q
+from datetime import timedelta
+
 from django.utils import timezone
 
 from .models import Coupon
@@ -39,7 +40,7 @@ def subtotal_con_cupon(productos):
     return int(sum(p.effective_price for p in productos if p.acepta_cupones))
 
 
-def revisar(cupon, subtotal, email='', rebajable=None):
+def revisar(cupon, subtotal, email='', rebajable=None, productos=None):
     """¿Se puede usar este cupón en esta compra? Devuelve (descuento, error).
 
     Si `error` no es None, el cupón NO se aplica y ese texto es lo que ve la
@@ -49,12 +50,16 @@ def revisar(cupon, subtotal, email='', rebajable=None):
     la compra mínima. `rebajable` es la parte de ese subtotal que acepta
     cupones (ver Product.acepta_cupones), y el descuento se calcula SOLO sobre
     ella. Si no se pasa, se rebaja todo el subtotal.
+
+    `productos` hace falta para los cupones del convenio (los que tienen
+    `producto`): esos no descuentan nada, son la llave de un solo uso para
+    poder comprar ese producto (ver exige_cupon_de_convenio).
     """
     if rebajable is None:
         rebajable = subtotal
     ahora = timezone.now()
 
-    if not cupon.is_active:
+    if not cupon.is_active or (cupon.lote_id and not cupon.lote.activo):
         return 0, 'Ese cupón ya no está disponible.'
 
     if cupon.starts_at and ahora < cupon.starts_at:
@@ -71,6 +76,8 @@ def revisar(cupon, subtotal, email='', rebajable=None):
         ).replace(',', '.')
 
     if cupon.max_uses is not None and cupon.usos >= cupon.max_uses:
+        if cupon.producto_id:
+            return 0, 'Ese cupón ya se usó.'
         return 0, 'Ese cupón ya se agotó.'
 
     # Un uso por correo. Se mira sobre compras PAGADAS: una orden que quedó a
@@ -82,6 +89,19 @@ def revisar(cupon, subtotal, email='', rebajable=None):
         if ya_uso:
             return 0, 'Ese cupón ya lo usaste en una compra anterior.'
 
+    if cupon.producto_id:
+        if not productos or cupon.producto_id not in {p.id for p in productos}:
+            return 0, 'Ese cupón es solo para el kit del convenio.'
+        # Dos personas con el mismo cupón a la vez: la segunda espera. La misma
+        # persona sí puede reintentar (se le cayó el pago, volvió atrás).
+        hace_poco = ahora - timedelta(minutes=30)
+        otra = cupon.orders.filter(status='PENDING', created_at__gte=hace_poco)
+        if email:
+            otra = otra.exclude(customer_email__iexact=email.strip())
+        if otra.exists():
+            return 0, 'Ese cupón se está usando en otra compra en este momento.'
+        return 0, None
+
     if rebajable <= 0:
         return 0, 'Los productos de tu compra no se pueden comprar con cupón.'
 
@@ -90,6 +110,21 @@ def revisar(cupon, subtotal, email='', rebajable=None):
         return 0, 'Ese cupón no aplica a esta compra.'
 
     return descuento, None
+
+
+def exige_cupon_de_convenio(productos, cupon):
+    """Los productos «solo convenio» no se venden sin su cupón. Devuelve el
+    texto del error, o None si está bien."""
+    exclusivos = [p for p in productos if p.solo_convenio]
+    if not exclusivos:
+        return None
+    if len(productos) > 1:
+        return f'"{exclusivos[0].name}" se compra solo, sin otros productos.'
+    if cupon is None:
+        return f'"{exclusivos[0].name}" es exclusivo del convenio: escribe tu cupón para comprarlo.'
+    if cupon.producto_id != exclusivos[0].id:
+        return 'Ese cupón no sirve para este producto.'
+    return None
 
 
 def repartir(precios, descuento, rebajables=None):

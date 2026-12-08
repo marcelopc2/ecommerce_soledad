@@ -451,6 +451,10 @@
 .co-cupon button:disabled { opacity: .5; cursor: not-allowed; }
 
 .co-cupon-ok { color: #17804a; }
+.co-convenio-pide {
+  margin: 10px 0 6px; padding: 10px 12px; border-radius: 10px;
+  background: #fff7d6; color: #5c4a00; font-size: 13.5px; line-height: 1.45;
+}
 .co-cupon-ok strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .co-cupon-quitar {
   margin-left: 8px;

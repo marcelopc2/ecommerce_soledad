@@ -103,10 +103,13 @@ def build_order_from_request(data, user=None):
             return None, 'Ese cupón no existe.'
         descuento, problema = coupons.revisar(
             cupon, products_total, customer_email,
-            rebajable=coupons.subtotal_con_cupon(products),
+            rebajable=coupons.subtotal_con_cupon(products), productos=products,
         )
         if problema:
             return None, problema
+    problema = coupons.exige_cupon_de_convenio(products, cupon)
+    if problema:
+        return None, problema
 
     has_physical = any(not p.is_digital for p in products)
     # El retiro solo existe si hay algo físico. Marcarlo en una compra digital

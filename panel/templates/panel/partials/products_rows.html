@@ -66,7 +66,10 @@
       {% endif %}
     </td>
     <td>
-      {% if p.requires_login %}
+      {% if p.solo_convenio %}
+        <span class="badge-soft purple">Solo convenio</span>
+        <div class="cell-sub">Link: /convenio/{{ p.slug }}</div>
+      {% elif p.requires_login %}
         <span class="badge-soft purple">Necesita membresía</span>
       {% else %}
         <span class="cell-sub">—</span>
@@ -82,10 +85,10 @@
         a editar/eliminar, que es donde vive el resto de las acciones de la fila.
       {% endcomment %}
       <div class="d-inline-flex gap-2">
-        <button type="button" class="btn-icon pnl-ojo{% if p.show_on_landing %} activo{% endif %}"
-                {% if not p.show_on_landing and en_portada >= 4 %}disabled{% endif %}
+        <button type="button" class="btn-icon pnl-ojo{% if p.show_on_landing or p.solo_convenio and p.is_active %} activo{% endif %}"
+                {% if not p.solo_convenio and not p.show_on_landing and en_portada >= 4 %}disabled{% endif %}
                 aria-label="Mostrar «{{ p.name }}» en la portada"
-                title="{% if p.show_on_landing %}Se muestra en la portada. Haz clic para sacarlo.{% elif en_portada >= 4 %}La portada ya tiene sus 4 productos. Saca uno para poder poner este.{% else %}No se muestra en la portada. Haz clic para agregarlo.{% endif %}"
+                title="{% if p.solo_convenio %}{% if p.is_active %}Se puede comprar con los cupones del convenio. Haz clic para pausar la venta.{% else %}Venta pausada: ni con cupón se puede comprar. Haz clic para reanudarla.{% endif %}{% elif p.show_on_landing %}Se muestra en la portada. Haz clic para sacarlo.{% elif en_portada >= 4 %}La portada ya tiene sus 4 productos. Saca uno para poder poner este.{% else %}No se muestra en la portada. Haz clic para agregarlo.{% endif %}"
                 hx-post="{% url 'panel:product_toggle_landing' p.pk %}"
                 hx-include="[name='q']"
                 hx-vals='js:{orden: window.pnlOrdenDeFilas()}'
@@ -98,7 +101,7 @@
                   una barra de scroll vertical.
                 {% endcomment %}
                 hx-swap="innerHTML transition:false">
-          <i class="bi {% if p.show_on_landing %}bi-eye-fill{% else %}bi-eye-slash{% endif %}"></i>
+          <i class="bi {% if p.show_on_landing or p.solo_convenio and p.is_active %}bi-eye-fill{% else %}bi-eye-slash{% endif %}"></i>
         </button>
         <a href="{% url 'panel:product_edit' p.pk %}" class="btn-icon" title="Editar"><i class="bi bi-pencil"></i></a>
         <button class="btn-icon danger" title="Eliminar"

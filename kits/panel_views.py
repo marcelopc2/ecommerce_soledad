@@ -15,7 +15,7 @@ from panel.views import staff_required
 
 from . import importar
 from . import servicios as s
-from .forms import CorreoForm, LoteForm, ManualForm
+from .forms import CorreoForm, LoteCuponesForm, LoteForm, ManualForm
 from .models import CodigoKit, LoteKit, ManualKit
 
 ETIQUETAS_POR_HOJA = 20
@@ -269,3 +269,146 @@ def manual_pdf(request, pk):
     if not manual.pdf:
         raise Http404
     return FileResponse(manual.pdf.open('rb'), content_type='application/pdf')
+
+
+# --------------------------------------------------------------------------
+# Cupones del convenio
+# --------------------------------------------------------------------------
+
+def _cupones_con_uso(qs):
+    """Cada cupón con su compra pagada (si la hay), en pocas consultas."""
+    from payments.models import Order
+    cupones = list(qs)
+    pagadas = {}
+    veces = {}
+    for o in (Order.objects.filter(coupon__in=cupones, status='PAID')
+              .order_by('created_at')):
+        pagadas.setdefault(o.coupon_id, o)
+        veces[o.coupon_id] = veces.get(o.coupon_id, 0) + 1
+    for c in cupones:
+        c.compra = pagadas.get(c.pk)
+        # Dos pagos con el mismo cupón (dos pestañas a la vez): ya se cobró,
+        # no se puede deshacer solo; se avisa para revisarlo a mano.
+        c.veces = veces.get(c.pk, 0)
+    return cupones
+
+
+def _cifras_cupones(qs):
+    return qs.aggregate(
+        total=Count('id', distinct=True),
+        usados=Count('id', filter=Q(orders__status='PAID'), distinct=True),
+        apagados=Count('id', filter=Q(is_active=False), distinct=True),
+    )
+
+
+@staff_required
+def cupones(request):
+    from catalog.models import Product
+    from payments.models import Coupon, LoteCupones
+    lista = LoteCupones.objects.select_related('producto', 'creado_por').annotate(
+        total=Count('cupones', distinct=True),
+        usados=Count('cupones', filter=Q(cupones__orders__status='PAID'), distinct=True),
+    )
+    productos = Product.objects.filter(solo_convenio=True).order_by('name')
+    return render(request, 'kits/panel/cupones.html', {
+        'lotes': lista, 'cifras': _cifras_cupones(Coupon.objects.filter(lote__isnull=False)),
+        'productos': productos, 'web': request.build_absolute_uri('/').rstrip('/'),
+        'section': 'kits-cupones'})
+
+
+@staff_required
+def cupones_nuevo(request):
+    form = LoteCuponesForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        d = form.cleaned_data
+        lote = s.generar_cupones(d['nombre'], d['cantidad'], d['producto'], request.user)
+        messages.success(request, f'Listo: se crearon {lote.cupones.count()} cupones. '
+                                  'Descarga la planilla para enviársela al convenio.')
+        return redirect('panel:kit_cupones_lote', pk=lote.pk)
+    return render(request, 'kits/panel/cupones_nuevo.html', {
+        'form': form, 'sin_producto': not form.fields['producto'].queryset.exists(),
+        'section': 'kits-cupones'})
+
+
+@staff_required
+def cupones_lote(request, pk):
+    from payments.models import LoteCupones
+    lote = get_object_or_404(LoteCupones.objects.select_related('producto'), pk=pk)
+    qs = lote.cupones.order_by('id')
+    cifras = _cifras_cupones(lote.cupones.all())
+    estado = request.GET.get('estado', '')
+    q = (request.GET.get('q') or '').strip()
+    if estado == 'usados':
+        qs = qs.filter(orders__status='PAID').distinct()
+    elif estado == 'sin_usar':
+        qs = qs.filter(is_active=True).exclude(orders__status='PAID')
+    elif estado == 'apagados':
+        qs = qs.filter(is_active=False)
+    if q:
+        qs = qs.filter(Q(code__icontains=q.replace(' ', '')) |
+                       Q(orders__customer_email__icontains=q, orders__status='PAID')).distinct()
+    return render(request, 'kits/panel/cupones_lote.html', {
+        'lote': lote, 'cupones': _cupones_con_uso(qs), 'cifras': cifras, 'estado': estado, 'q': q,
+        'link': request.build_absolute_uri(f'/convenio/{lote.producto.slug}'),
+        'section': 'kits-cupones'})
+
+
+@staff_required
+def cupones_planilla(request, pk):
+    from payments.models import LoteCupones
+    lote = get_object_or_404(LoteCupones.objects.select_related('producto'), pk=pk)
+    respuesta = HttpResponse(content_type='text/csv; charset=utf-8')
+    respuesta['Content-Disposition'] = f'attachment; filename="cupones-convenio-{lote.pk}.csv"'
+    respuesta.write('﻿')   # para que Excel lea bien los tildes
+    w = csv.writer(respuesta, delimiter=';')
+    # ?convenio=1: solo código y link, para mandársela al convenio sin datos
+    # de los clientes.
+    solo_codigos = request.GET.get('convenio') == '1'
+    link = request.build_absolute_uri(f'/convenio/{lote.producto.slug}')
+    fecha = lambda d: timezone.localtime(d).strftime('%d-%m-%Y %H:%M') if d else ''
+    if solo_codigos:
+        w.writerow(['Cupón', 'Dónde se usa'])
+        for c in lote.cupones.filter(is_active=True).order_by('id'):
+            w.writerow([c.code, link])
+        return respuesta
+    w.writerow(['Cupón', 'Estado', 'Correo de la compra', 'N.º de pedido', 'Pagado el'])
+    for c in _cupones_con_uso(lote.cupones.order_by('id')):
+        estado = 'Usado' if c.compra else ('Desactivado' if not c.is_active or not lote.activo else 'Sin usar')
+        w.writerow([c.code, estado, c.compra.customer_email if c.compra else '',
+                    (c.compra.numero or '') if c.compra else '', fecha(c.compra.created_at) if c.compra else ''])
+    return respuesta
+
+
+@staff_required
+@require_POST
+def cupones_accion(request, pk):
+    from payments.models import LoteCupones
+    lote = get_object_or_404(LoteCupones, pk=pk)
+    accion = request.POST.get('accion')
+    if accion in ('desactivar', 'reactivar'):
+        lote.activo = accion == 'reactivar'
+        lote.save(update_fields=['activo'])
+        if lote.activo:
+            messages.success(request, 'El lote volvió a funcionar. Los cupones que desactivaste uno por uno siguen apagados.')
+        else:
+            messages.success(request, 'Lote desactivado: ninguno de sus cupones sirve para comprar hasta que lo reactives. '
+                                      'Quienes ya compraron no pierden nada.')
+    return redirect('panel:kit_cupones_lote', pk=lote.pk)
+
+
+@staff_required
+@require_POST
+def cupon_accion(request, pk):
+    from payments.models import Coupon
+    c = get_object_or_404(Coupon, pk=pk, lote__isnull=False)
+    if request.POST.get('accion') == 'desactivar':
+        c.is_active = False
+        messages.success(request, f'{c.code} quedó desactivado: ya no sirve para comprar.')
+    elif request.POST.get('accion') == 'reactivar':
+        c.is_active = True
+        messages.success(request, f'{c.code} volvió a funcionar.')
+    c.save(update_fields=['is_active'])
+    volver = reverse('panel:kit_cupones_lote', args=[c.lote_id])
+    if request.POST.get('q') or request.POST.get('estado'):
+        volver += f"?q={request.POST.get('q', '')}&estado={request.POST.get('estado', '')}"
+    return redirect(volver)

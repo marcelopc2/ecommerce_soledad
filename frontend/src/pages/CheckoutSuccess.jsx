@@ -1,10 +1,15 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import logo from '../assets/landing/logo-ingenioblocks.svg'
 import './landing.css'
 import './resultado.css'
 import { avisarCompra } from '../lib/metaPixel'
+import { API_BASE } from '../api'
+
+// Los manuales del kit los sirve Django (/kit/), no React: en producción es el
+// mismo dominio; en local, el runserver.
+const URL_KIT = API_BASE.replace(/\/api\/?$/, '') + '/kit/'
 
 const IconCheck = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
@@ -23,6 +28,11 @@ export default function CheckoutSuccess() {
 
   // Píxel de Meta: la compra, con el monto que dejó anotado el checkout.
   useEffect(() => { avisarCompra(orden) }, [orden])
+
+  // Kit del convenio: lo anota el checkout antes de ir a pagar.
+  const [esConvenio] = useState(() => {
+    try { return !!sessionStorage.getItem('ib_compra_convenio') } catch { return false }
+  })
 
   return (
     <div className="lp">
@@ -52,6 +62,31 @@ export default function CheckoutSuccess() {
 
             {/* El correo es el paso crítico: si cae en spam el cliente queda sin
                 forma de entrar al aula, y ese es el reclamo más caro que hay. */}
+            {esConvenio ? (
+            <ol className="res-pasos">
+              <li className="res-paso">
+                <span className="res-paso-num">1</span>
+                <div>
+                  <h3>Revisa tu correo</h3>
+                  <p>
+                    Te enviamos <span className="res-destacado">tu código para entrar a los
+                    manuales</span> paso a paso y al material académico de todos los modelos.
+                    Si no lo ves en unos minutos, búscalo en <strong>spam</strong>.
+                  </p>
+                </div>
+              </li>
+              <li className="res-paso">
+                <span className="res-paso-num">2</span>
+                <div>
+                  <h3>Tu kit va en camino</h3>
+                  <p>
+                    Preparamos tu despacho y te avisamos por correo con el número de
+                    seguimiento. Si elegiste retiro en tienda, te avisamos cuando puedas pasar.
+                  </p>
+                </div>
+              </li>
+            </ol>
+            ) : (
             <ol className="res-pasos">
               {!user && (
                 <li className="res-paso">
@@ -91,11 +126,16 @@ export default function CheckoutSuccess() {
                 </div>
               </li>
             </ol>
+            )}
 
             <div className="res-acciones">
-              <Link to="/mis-cursos" className="res-btn res-btn-principal">
-                Ir a mi Aula Virtual
-              </Link>
+              {esConvenio ? (
+                <a href={URL_KIT} className="res-btn res-btn-principal">Ir a mis manuales</a>
+              ) : (
+                <Link to="/mis-cursos" className="res-btn res-btn-principal">
+                  Ir a mi Aula Virtual
+                </Link>
+              )}
               <Link to="/" className="res-btn res-btn-secundario">
                 Volver al inicio
               </Link>

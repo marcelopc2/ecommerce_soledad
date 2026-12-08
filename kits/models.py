@@ -94,6 +94,10 @@ class CodigoKit(models.Model):
     # Sube cada vez que el código cambia de dueño o se desactiva: los accesos
     # guardados en los celulares llevan la versión y dejan de servir solos.
     version = models.PositiveIntegerField(default=1)
+    # La compra en la tienda que lo creó (kit del convenio con cupón). Vacío en
+    # los códigos de sticker. Sirve de marca para no crearlo dos veces.
+    orden = models.OneToOneField('payments.Order', null=True, blank=True,
+                                 on_delete=models.SET_NULL, related_name='codigo_kit')
     creado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:

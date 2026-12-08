@@ -76,7 +76,7 @@ class ProductForm(BootstrapFormMixin, forms.ModelForm):
             'weight_kg', 'width_cm', 'height_cm', 'length_cm',
             # oferta / próximamente / compra restringida
             'is_on_sale', 'sale_price', 'is_coming_soon', 'requires_login',
-            'acepta_cupones', 'es_suscripcion',
+            'acepta_cupones', 'es_suscripcion', 'solo_convenio',
             # cómo se ve la tarjeta en la portada
             'landing_badge', 'price_note', 'texto_boton', 'features', 'highlight',
         ]
@@ -101,6 +101,7 @@ class ProductForm(BootstrapFormMixin, forms.ModelForm):
             'requires_login': 'Necesita membresía',
             'acepta_cupones': 'Acepta cupones',
             'es_suscripcion': 'Suscripción (cobro automático)',
+            'solo_convenio': 'Solo convenio (La Araucana)',
             'landing_badge': 'Etiqueta',
             'price_note': 'Nota del precio',
             'texto_boton': 'Texto del botón',
@@ -150,6 +151,14 @@ class ProductForm(BootstrapFormMixin, forms.ModelForm):
                 self.add_error('access_months', 'Una suscripción necesita los meses: es cada cuánto se cobra.')
             if not data.get('is_digital'):
                 self.add_error('es_suscripcion', 'Solo un producto digital puede ser suscripción.')
+        if data.get('solo_convenio'):
+            if data.get('es_suscripcion'):
+                self.add_error('solo_convenio', 'Un producto del convenio no puede ser suscripción.')
+            if data.get('categories') or data.get('courses'):
+                self.add_error('solo_convenio', 'El del convenio no da acceso al Aula: quítale las '
+                                                'categorías y los modelos sueltos.')
+            if data.get('requires_login'):
+                self.add_error('solo_convenio', 'Apaga «Necesita membresía»: los del convenio no tienen cuenta.')
 
         return data
 
@@ -165,7 +174,15 @@ class ProductForm(BootstrapFormMixin, forms.ModelForm):
             obj.slug = self._slug_unico(obj.name)
         # Publicado == en la portada. Un producto recién creado nace apagado y se
         # publica prendiendo su ojo en la lista; editar uno no cambia su estado.
-        obj.is_active = obj.show_on_landing
+        if obj.solo_convenio:
+            # Nunca va en la portada: se vende por su link. Nace a la venta
+            # (sin cupón igual nadie lo puede comprar); el ojo de la lista lo apaga.
+            obj.show_on_landing = False
+            obj.landing_order = 0
+            if not obj.pk:
+                obj.is_active = True
+        else:
+            obj.is_active = obj.show_on_landing
         if commit:
             obj.save()
             self.save_m2m()

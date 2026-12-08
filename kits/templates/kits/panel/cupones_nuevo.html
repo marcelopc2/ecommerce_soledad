@@ -1,0 +1,41 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}Nuevo lote de cupones{% endblock %}
+{% block crumb %}Kits promoción{% endblock %}
+{% block heading %}Nuevo lote de cupones{% endblock %}
+
+{% block actions %}
+<a href="{% url 'panel:kit_cupones' %}" class="btn btn-ghost"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+{% endblock %}
+
+{% block content %}
+{% if sin_producto %}
+<div class="alert alert-warning d-flex gap-2 align-items-start">
+  <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+  <div>Primero crea el producto del convenio: en <a href="{% url 'panel:products' %}">Productos</a>, en
+    «Opciones avanzadas», prende <strong>Solo convenio</strong>.</div>
+</div>
+{% else %}
+<div class="row"><div class="col-lg-7 col-xl-6">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="pnl-card"><div class="card-pad">
+      <div class="form-section-title"><i class="bi bi-ticket-perforated"></i> Los cupones</div>
+      {% for campo in form %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {{ campo }}
+        <div class="pnl-campo-ayuda"><i class="bi bi-info-circle"></i> {{ campo.help_text }}</div>
+        {% for e in campo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+      <p class="pnl-campo-ayuda">
+        Cada cupón es único, sirve para una sola compra y no vence. Después descargas la
+        planilla y se la mandas al convenio para que los reparta.
+      </p>
+      <button type="submit" class="btn btn-brand"><i class="bi bi-magic me-1"></i> Crear cupones</button>
+    </div></div>
+  </form>
+</div></div>
+{% endif %}
+{% endblock %}

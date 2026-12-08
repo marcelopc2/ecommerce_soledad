@@ -150,6 +150,27 @@ class Order(models.Model):
 
 
 
+class LoteCupones(models.Model):
+    """Un grupo de cupones únicos generados juntos para un convenio (ej. los
+    que se le entregan a La Araucana para que los reparta)."""
+    nombre = models.CharField('Nombre del lote', max_length=120)
+    producto = models.ForeignKey('catalog.Product', on_delete=models.PROTECT, related_name='lotes_cupones')
+    # Apagar el lote apaga todos sus cupones de una vez, sin tocar cada uno:
+    # al reactivarlo, los que se desactivaron uno por uno siguen apagados.
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        ordering = ['-creado_en']
+        verbose_name = 'lote de cupones'
+        verbose_name_plural = 'lotes de cupones'
+
+    def __str__(self):
+        return self.nombre
+
+
 class Coupon(models.Model):
     """Un cupón de descuento, del tipo que se reparte en un CyberMonday.
 
@@ -197,6 +218,19 @@ class Coupon(models.Model):
     )
     once_per_email = models.BooleanField(
         default=False, help_text='Cada correo puede usarlo una sola vez.',
+    )
+
+    # Cupones del convenio (generados de a muchos en Kits promoción → Cupones):
+    # cada uno sirve UNA vez y SOLO para ese producto. No se muestran en la
+    # lista general de cupones.
+    producto = models.ForeignKey(
+        'catalog.Product', null=True, blank=True, on_delete=models.PROTECT,
+        related_name='cupones_exclusivos',
+        help_text='Si se elige, el cupón solo sirve para comprar este producto.',
+    )
+    lote = models.ForeignKey(
+        'payments.LoteCupones', null=True, blank=True, on_delete=models.PROTECT,
+        related_name='cupones',
     )
 
     is_active = models.BooleanField(default=True)
@@ -250,6 +284,8 @@ class Coupon(models.Model):
     @property
     def etiqueta(self):
         """Cómo se nombra el descuento en pantalla. Ej: "25%" o "$5.000"."""
+        if self.producto_id:
+            return 'cupón del convenio'
         if self.discount_type == self.PORCENTAJE:
             return f'{self.value}%'
         return '${:,.0f}'.format(self.value).replace(',', '.')

@@ -1,0 +1,17 @@
+¡Tus manuales ya están listos!
+
+Gracias por tu compra. Mientras tu kit va en camino, ya puedes abrir los
+manuales paso a paso y el material académico de todos los modelos, desde
+el celular o el computador.
+
+{{ link }}
+
+¿Cómo entro después? Escanea el QR del folleto que viene en tu kit (o entra
+a {{ web }}), escribe tu código y pon este mismo correo. Tu código es: {{ codigo }}
+
+¿Perdiste el código? En la misma página pide un link a tu correo y entras
+con él. El código quedó ligado a este correo, así que nadie más puede usarlo.
+
+--
+Ingenio Blocks · Las Condes, Santiago — Chile
+{{ contacto_email }} · +56 9 8502 6926

@@ -201,6 +201,52 @@ def mandar_bienvenida(codigo, request):
 
 
 # --------------------------------------------------------------------------
+# Compra del kit del convenio en la tienda (con cupón)
+# --------------------------------------------------------------------------
+
+LOTE_COMPRAS = 'Compras en la tienda (convenio)'
+
+
+def acceso_por_compra(order):
+    """Si la orden pagada trae un producto «solo convenio», le crea a la
+    persona su código ya activado con el correo de la compra y le manda el
+    correo con el código. No da acceso al Aula (ese producto no trae cursos).
+
+    Idempotente: el webhook y el retorno pueden llegar los dos; el código queda
+    ligado a la orden y la segunda vez no hace nada. Devuelve el código o None."""
+    if not order.products.filter(solo_convenio=True).exists():
+        return None
+    email = (order.customer_email or '').strip().lower()
+    if not email:
+        return None
+    with transaction.atomic():
+        ya = CodigoKit.objects.select_for_update().filter(orden=order).first()
+        if ya:
+            return ya
+        lote, _ = LoteKit.objects.get_or_create(nombre=LOTE_COMPRAS)
+        ahora = timezone.now()
+        while True:
+            try:
+                with transaction.atomic():
+                    codigo = CodigoKit.objects.create(
+                        lote=lote, codigo=_codigo_nuevo(), email=email,
+                        activado_en=ahora, orden=order)
+                break
+            except IntegrityError:
+                if CodigoKit.objects.filter(orden=order).exists():
+                    return CodigoKit.objects.get(orden=order)
+                continue   # el código sorteado ya existía: se sortea otro
+    try:
+        from core.emails import enviar_email
+        enviar_email('kit_comprado', 'Tus manuales de Ingenio Blocks ya están listos',
+                     [codigo.email], {'link': url_del_codigo(codigo), 'codigo': codigo.formateado,
+                                      'web': url_base().split('://', 1)[-1]})
+    except Exception:
+        log.exception('No se pudo mandar el correo del kit de la orden %s', order.order_id)
+    return codigo
+
+
+# --------------------------------------------------------------------------
 # Límites contra abusos (probar códigos al azar, llenar a alguien de correos)
 # --------------------------------------------------------------------------
 
@@ -224,3 +270,34 @@ def demasiados(clave, maximo, ventana=3600):
         cache.set(clave, 1, ventana)
         n = 1
     return n > maximo
+
+
+# --------------------------------------------------------------------------
+# Cupones únicos del convenio (se le entregan a La Araucana para repartir)
+# --------------------------------------------------------------------------
+
+LARGO_CUPON = 10
+
+
+def generar_cupones(nombre, cantidad, producto, usuario=None):
+    """Crea el lote con `cantidad` cupones de un solo uso, solo para
+    `producto`. No vencen; se apagan desde el panel. No descuentan nada: el
+    precio del convenio es el del producto, el cupón es la llave."""
+    from payments.models import Coupon, LoteCupones
+    if not 1 <= cantidad <= MAXIMO_POR_LOTE:
+        raise ValueError(f'La cantidad tiene que ser entre 1 y {MAXIMO_POR_LOTE}.')
+    with transaction.atomic():
+        lote = LoteCupones.objects.create(nombre=nombre, producto=producto, creado_por=usuario)
+        creados = 0
+        while creados < cantidad:
+            codigo = ''.join(secrets.choice(ALFABETO) for _ in range(LARGO_CUPON))
+            try:
+                with transaction.atomic():
+                    Coupon.objects.create(
+                        code=codigo, description=f'Convenio · {nombre}', value=0,
+                        discount_type=Coupon.PORCENTAJE, max_uses=1,
+                        producto=producto, lote=lote)
+                creados += 1
+            except IntegrityError:
+                continue   # ya existía un cupón con ese código: se sortea otro
+    return lote

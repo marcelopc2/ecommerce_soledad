@@ -41,3 +41,23 @@ class ManualForm(forms.ModelForm):
         if datos.get('activo') and not (datos.get('pdf') or (self.instance.pk and self.instance.pdf)):
             self.add_error('pdf', 'Sube el PDF, o deja el manual sin visible mientras tanto.')
         return datos
+
+
+class LoteCuponesForm(forms.Form):
+    nombre = forms.CharField(
+        label='Nombre del lote', max_length=120,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'La Araucana · diciembre 2026'}),
+        help_text='Para reconocerlo después. No lo ve el cliente.')
+    cantidad = forms.IntegerField(
+        label='¿Cuántos cupones?', min_value=1, max_value=MAXIMO_POR_LOTE, initial=100,
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'style': 'max-width:160px'}),
+        help_text=f'Uno por persona: cada cupón sirve para una sola compra. Hasta {MAXIMO_POR_LOTE} por lote.')
+    producto = forms.ModelChoiceField(
+        label='Producto', queryset=None, empty_label=None,
+        widget=forms.Select(attrs={'class': 'form-select', 'style': 'max-width:360px'}),
+        help_text='El kit del convenio que se compra con estos cupones.')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from catalog.models import Product
+        self.fields['producto'].queryset = Product.objects.filter(solo_convenio=True).order_by('name')

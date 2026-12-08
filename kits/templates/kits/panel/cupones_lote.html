@@ -1,0 +1,114 @@
+{% extends 'panel/base.html' %}
+
+{% block title %}{{ lote.nombre }}{% endblock %}
+{% block crumb %}Kits promoción · Cupones{% endblock %}
+{% block heading %}{{ lote.nombre }}{% endblock %}
+
+{% block actions %}
+<div class="d-flex gap-2 flex-wrap">
+  <a href="{% url 'panel:kit_cupones' %}" class="btn btn-ghost"><i class="bi bi-arrow-left me-1"></i> Volver</a>
+  <a href="{% url 'panel:kit_cupones_planilla' lote.pk %}" class="btn btn-ghost" hx-boost="false"><i class="bi bi-file-earmark-spreadsheet me-1"></i> Planilla con compras</a>
+  <a href="{% url 'panel:kit_cupones_planilla' lote.pk %}?convenio=1" class="btn btn-brand" hx-boost="false"><i class="bi bi-download me-1"></i> Planilla para el convenio</a>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if not lote.activo %}
+<div class="alert alert-warning d-flex gap-3 align-items-center flex-wrap mb-4">
+  <i class="bi bi-pause-circle-fill fs-4"></i>
+  <div style="flex:1 1 300px"><strong>Este lote está desactivado.</strong> Ninguno de sus cupones sirve para comprar hasta que lo reactives.</div>
+  <form method="post" action="{% url 'panel:kit_cupones_accion' lote.pk %}"
+        hx-confirm="¿Reactivar el lote? Sus cupones vuelven a servir, menos los que desactivaste uno por uno.">
+    {% csrf_token %}<input type="hidden" name="accion" value="reactivar">
+    <button type="submit" class="btn btn-brand"><i class="bi bi-play-circle me-1"></i> Reactivar el lote</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="pnl-card mb-4"><div class="card-pad d-flex gap-2 align-items-center flex-wrap">
+  <i class="bi bi-link-45deg text-muted"></i>
+  <span>Se usan en:</span>
+  <a href="{{ link }}" target="_blank" rel="noopener" hx-boost="false"><strong>{{ link }}</strong></a>
+  <span class="cell-sub">· {{ lote.producto.name }}</span>
+</div></div>
+
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-ticket-perforated"></i></div>
+    <div><div class="stat-value">{{ cifras.total }}</div><div class="stat-label">Cupones</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-bag-check"></i></div>
+    <div><div class="stat-value">{{ cifras.usados }}</div><div class="stat-label">Usados</div></div></div>
+  <div class="stat-card"><div class="stat-tile"><i class="bi bi-slash-circle"></i></div>
+    <div><div class="stat-value">{{ cifras.apagados }}</div><div class="stat-label">Desactivados</div></div></div>
+</div>
+
+<div class="pnl-card">
+  <div class="card-pad">
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+      <input type="search" name="q" value="{{ q }}" class="form-control" style="max-width:280px" placeholder="Buscar cupón o correo">
+      <select name="estado" class="form-select" style="max-width:190px" onchange="this.form.requestSubmit()">
+        <option value="" {% if not estado %}selected{% endif %}>Todos</option>
+        <option value="usados" {% if estado == 'usados' %}selected{% endif %}>Usados</option>
+        <option value="sin_usar" {% if estado == 'sin_usar' %}selected{% endif %}>Sin usar</option>
+        <option value="apagados" {% if estado == 'apagados' %}selected{% endif %}>Desactivados</option>
+      </select>
+      <button type="submit" class="btn btn-ghost">Buscar</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table pnl-table">
+      <thead><tr><th>Cupón</th><th>Estado</th><th>Compra</th><th class="text-end"></th></tr></thead>
+      <tbody>
+        {% for c in cupones %}
+        <tr>
+          <td class="text-nowrap"><strong style="letter-spacing:.06em">{{ c.code }}</strong></td>
+          <td class="text-nowrap">
+            {% if c.veces > 1 %}<span class="badge-soft red" title="Se pagaron {{ c.veces }} compras con este cupón. Revísalas en Pedidos.">Usado {{ c.veces }} veces</span>
+            {% elif c.compra %}<span class="badge-soft green">Usado</span>
+            {% elif not c.is_active %}<span class="badge-soft red">Desactivado</span>
+            {% elif not lote.activo %}<span class="badge-soft red">Lote desactivado</span>
+            {% else %}<span class="badge-soft gray">Sin usar</span>{% endif %}
+          </td>
+          <td>
+            {% if c.compra %}
+              <a href="{% url 'panel:order_detail' c.compra.pk %}">{{ c.compra.customer_email }}</a>
+              <div class="cell-sub">{% if c.compra.numero %}Pedido n.º {{ c.compra.numero }} · {% endif %}{{ c.compra.created_at|date:'d-m-Y H:i' }}</div>
+            {% else %}<span class="cell-sub">—</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if not c.compra %}
+            <form method="post" action="{% url 'panel:kit_cupon_accion' c.pk %}" class="d-inline"
+                  {% if c.is_active %}hx-confirm="¿Desactivar {{ c.code }}? Ya no va a servir para comprar."{% endif %}>
+              {% csrf_token %}<input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="estado" value="{{ estado }}">
+              {% if c.is_active %}
+                <input type="hidden" name="accion" value="desactivar">
+                <button class="btn btn-sm btn-ghost text-danger" type="submit"><i class="bi bi-slash-circle me-1"></i>Desactivar</button>
+              {% else %}
+                <input type="hidden" name="accion" value="reactivar">
+                <button class="btn btn-sm btn-ghost" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Volver a activar</button>
+              {% endif %}
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="cell-sub">No hay cupones con ese filtro.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if lote.activo %}
+<div class="pnl-card mt-4"><div class="card-pad d-flex gap-3 align-items-center flex-wrap justify-content-between">
+  <div style="flex:1 1 320px">
+    <strong>Desactivar todo el lote</strong>
+    <div class="cell-sub" style="white-space:normal">Ninguno de sus cupones sin usar va a servir para comprar. Quienes ya compraron no pierden su acceso. Se puede reactivar después.</div>
+  </div>
+  <form method="post" action="{% url 'panel:kit_cupones_accion' lote.pk %}"
+        hx-confirm="¿Desactivar todo «{{ lote.nombre }}»? Sus cupones sin usar dejan de servir hasta que lo reactives.">
+    {% csrf_token %}<input type="hidden" name="accion" value="desactivar">
+    <button type="submit" class="btn btn-ghost text-danger"><i class="bi bi-slash-circle me-1"></i> Desactivar todo el lote</button>
+  </form>
+</div></div>
+{% endif %}
+{% endblock %}
