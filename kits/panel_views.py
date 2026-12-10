@@ -275,6 +275,13 @@ def manual_pdf(request, pk):
 # Cupones del convenio
 # --------------------------------------------------------------------------
 
+def _web():
+    """La dirección de la tienda (React), no la del panel: en local son
+    servidores distintos; en producción es el mismo dominio."""
+    from django.conf import settings
+    return settings.FRONTEND_URL.rstrip('/')
+
+
 def _cupones_con_uso(qs):
     """Cada cupón con su compra pagada (si la hay), en pocas consultas."""
     from payments.models import Order
@@ -312,7 +319,7 @@ def cupones(request):
     productos = Product.objects.filter(solo_convenio=True).order_by('name')
     return render(request, 'kits/panel/cupones.html', {
         'lotes': lista, 'cifras': _cifras_cupones(Coupon.objects.filter(lote__isnull=False)),
-        'productos': productos, 'web': request.build_absolute_uri('/').rstrip('/'),
+        'productos': productos, 'web': _web(),
         'section': 'kits-cupones'})
 
 
@@ -349,7 +356,7 @@ def cupones_lote(request, pk):
                        Q(orders__customer_email__icontains=q, orders__status='PAID')).distinct()
     return render(request, 'kits/panel/cupones_lote.html', {
         'lote': lote, 'cupones': _cupones_con_uso(qs), 'cifras': cifras, 'estado': estado, 'q': q,
-        'link': request.build_absolute_uri(f'/convenio/{lote.producto.slug}'),
+        'link': f'{_web()}/convenio/{lote.producto.slug}',
         'section': 'kits-cupones'})
 
 
@@ -364,7 +371,7 @@ def cupones_planilla(request, pk):
     # ?convenio=1: solo código y link, para mandársela al convenio sin datos
     # de los clientes.
     solo_codigos = request.GET.get('convenio') == '1'
-    link = request.build_absolute_uri(f'/convenio/{lote.producto.slug}')
+    link = f'{_web()}/convenio/{lote.producto.slug}'
     fecha = lambda d: timezone.localtime(d).strftime('%d-%m-%Y %H:%M') if d else ''
     if solo_codigos:
         w.writerow(['Cupón', 'Dónde se usa'])
