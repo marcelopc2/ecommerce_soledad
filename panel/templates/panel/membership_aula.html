@@ -151,7 +151,7 @@
               {% else %}
                 {% include 'panel/partials/avance_opcion.html' with accion='terminar' icono='bi-check2' texto='Marcar como terminado' explica='Si lo armó pero no quedó registrado. Después sigue el calendario normal.' aviso='¿Marcar este modelo como terminado?' %}
                 {% if not forloop.first %}
-                  {% include 'panel/partials/avance_opcion.html' with accion='hasta' icono='bi-check2-all' texto='Marcar terminado este y los anteriores' explica='Para ponerlo al día de una vez, por ejemplo si perdió avance al traspasar su cuenta.' aviso='¿Marcar como terminados este modelo y todos los anteriores?' %}
+                  {% include 'panel/partials/avance_opcion.html' with accion='hasta' icono='bi-check2-all' texto='Marcar terminado este y los anteriores' explica='Para ponerlo al día. Si iba más adelante que su calendario, el siguiente se abre hoy y sigue uno por semana.' aviso='¿Marcar como terminados este modelo y todos los anteriores?' %}
                 {% endif %}
                 {% if not t.unlocked %}
                   {% include 'panel/partials/avance_opcion.html' with accion='desbloquear' icono='bi-unlock' texto='Desbloquear ahora' explica='Lo abre ya, sin esperar la fecha ni que termine el anterior. No le avisa.' aviso='¿Desbloquear este modelo ya?' %}

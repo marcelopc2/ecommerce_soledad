@@ -674,7 +674,48 @@ def marcar_terminados_a_mano(membership, cursos):
                 ignore_conflicts=True,
             )
             CourseProgress.objects.get_or_create(membership=membership, course=curso)
+        _poner_calendario_al_dia(membership, cursos)
     dar_por_avisado(membership)
+
+
+def _terminados_en_fila(mc, comp):
+    """Cuántos modelos de la categoría lleva terminados seguidos, desde el primero.
+
+    Se corta en el primero sin terminar y no se cuenta el total: si hubiera
+    huecos -un curso agregado después, o un avance migrado- contar el total le
+    saltaría modelos que nunca vio."""
+    n = 0
+    for cc in mc.categoria.cursos_en_categoria.all():
+        if not cc.curso.is_active:
+            continue   # no ocupa lugar en el calendario (ver _estado_en_categoria)
+        if not comp.get(cc.curso_id, {}).get('completed'):
+            break
+        n += 1
+    return n
+
+
+def _poner_calendario_al_dia(membership, marcados):
+    """Si lo marcado como terminado va MÁS ADELANTE que el calendario, lo corre:
+    el modelo siguiente se abre hoy y después sigue uno por semana.
+
+    Sin esto, marcarle hasta el 5 a quien iba en el 2 igual lo dejaba esperando
+    las semanas del 3, el 4 y el 5 para abrir el 6. Si lo marcado ya se había
+    abierto por fecha no se toca nada: el siguiente llega cuando le toca, y
+    marcar un modelo no sirve para adelantar el de la próxima semana."""
+    ids = {c.pk for c in marcados}
+    comp = _completion_map(membership, list(cursos_de(membership)))
+    hoy = timezone.localdate()
+    adelantadas = []
+    for mc in _categorias_del_alumno(membership):
+        if mc.categoria.abre_todo:
+            continue
+        estados = _estado_en_categoria(mc, comp, hoy)
+        activos = [cc.curso_id for cc in mc.categoria.cursos_en_categoria.all() if cc.curso.is_active]
+        en_fila = activos[:_terminados_en_fila(mc, comp)]
+        if any(cid in ids and estados[cid][1] > hoy for cid in en_fila):
+            adelantadas.append(mc)
+    if adelantadas:
+        reanudar_goteo(membership, solo=adelantadas)
 
 
 def desbloquear_a_mano(membership, cursos):
@@ -747,6 +788,22 @@ def grant_access_for_order(order):
         return None
 
 
+#: Hasta cuántos días de atraso un cobro automático sigue siendo la misma
+#: suscripción y no un regreso. Cubre los reintentos nuestros (3 intentos cada
+#: 3 días) y los que hace Mercado Pago por su cuenta.
+DIAS_DE_COBRO_ATRASADO = 15
+
+
+def _es_cobro_atrasado(order, membership):
+    """¿Es la renovación automática de una suscripción que se cobró unos días tarde?
+
+    La familia nunca se fue: la tarjeta falló y el reintento pasó. Tratarlo como
+    un regreso le reiniciaba el calendario y le hacía esperar de nuevo modelos
+    que ya le tocaban."""
+    return (bool(getattr(order, 'suscripcion_id', None))
+            and timezone.now() - membership.expires_at <= timedelta(days=DIAS_DE_COBRO_ATRASADO))
+
+
 @transaction.atomic
 def _grant(order):
     """Crea o extiende la membresía de una orden pagada.
@@ -812,7 +869,8 @@ def _grant(order):
     # que compró su primer kit entre el 4 y el 29 de noviembre de 2026.
     venia_vencida = (not recien_creada
                      and membership.expires_at <= timezone.now()
-                     and not membership.sin_vencimiento)
+                     and not membership.sin_vencimiento
+                     and not _es_cobro_atrasado(order, membership))
 
     # Una membresía migrada "sin vencimiento" pasa a funcionar por fecha en
     # cuanto paga por acá: desde ese pago ya somos nosotros los que cobramos, y
@@ -857,7 +915,7 @@ def _grant(order):
     return membership
 
 
-def reanudar_goteo(membership):
+def reanudar_goteo(membership, solo=None):
     """Vuelve a anclar el calendario de TODAS sus categorías al día de hoy,
     desde el último modelo que alcanzó a terminar en cada una.
 
@@ -868,7 +926,8 @@ def reanudar_goteo(membership):
     Los `cursos_iniciales` no se vuelven a regalar (ver _estado_en_categoria).
 
     Se reanudan todas sus categorías y no solo las de esta orden: lo que se
-    reactiva es la cuenta, no un paquete.
+    reactiva es la cuenta, no un paquete. `solo` limita a algunas categorías: lo
+    usa la corrección de avance a mano (ver _poner_calendario_al_dia).
     """
     from .models import MembershipCategory
 
@@ -879,28 +938,23 @@ def reanudar_goteo(membership):
         .select_related('categoria')
         .prefetch_related('categoria__cursos_en_categoria__curso')
     )
+    if solo is not None:
+        elegidas = {mc.pk for mc in solo}
+        mcs = [mc for mc in mcs if mc.pk in elegidas]
     if not mcs:
         return
+
+    # Si está en pausa ahora mismo, los días que ya lleva se sumarán recién al
+    # reanudarla: se descuentan acá, porque son anteriores a este nuevo inicio.
+    en_pausa = (ahora - membership.paused_at).days if membership.paused_at else 0
 
     cursos = list(cursos_de(membership))
     comp = _completion_map(membership, cursos)
 
     for mc in mcs:
-        # Cuántos lleva terminados EN FILA. Se corta en el primero sin terminar y
-        # no se cuenta el total: con la regla de "termina el anterior" no debería
-        # haber huecos, pero si los hubiera —un curso agregado a la categoría
-        # después, o un avance migrado— contar el total le saltaría modelos que
-        # nunca vio.
-        terminados = 0
-        for cc in mc.categoria.cursos_en_categoria.all():
-            info = comp.get(cc.curso_id)
-            if not info or not info['completed']:
-                break
-            terminados += 1
-
         mc.reanudada_en = ahora
-        mc.entregados_al_reanudar = terminados
-        mc.pausa_al_reanudar = membership.total_paused_days
+        mc.entregados_al_reanudar = _terminados_en_fila(mc, comp)
+        mc.pausa_al_reanudar = membership.total_paused_days + en_pausa
 
     MembershipCategory.objects.bulk_update(
         mcs, ['reanudada_en', 'entregados_al_reanudar', 'pausa_al_reanudar'],
